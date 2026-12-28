@@ -233,10 +233,20 @@ function marks() {
 }
 
 /* ---------- 입력 ---------- */
+// 확대와 축소: 두 손가락, 마우스 휠, 단추
+let zoom = 1, zoomT = 0; const fingers = new Map(); let pinch = 0;
+const setZoom = z => { const most = 100 / (innerWidth / innerHeight < .8 ? 72 : 58); zoom = clamp(z, .5, most); fovGoal = 60; zoomT = 1; $('zOut').disabled = zoom > most - .01; $('zIn').disabled = zoom < .51; };
+$('zOut').onclick = () => setZoom(zoom * 1.18); $('zIn').onclick = () => setZoom(zoom / 1.18);
+const gap = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+$('view').addEventListener('pointerdown', e => { if (!started || e.pointerType !== 'touch') return; fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (fingers.size === 2) { pinch = gap(); $('view').setPointerCapture(e.pointerId); if (drag) drag.m = 99; } });
+$('view').addEventListener('pointermove', e => { const f = fingers.get(e.pointerId); if (!f) return; f.x = e.clientX; f.y = e.clientY; if (fingers.size === 2 && pinch) { const g = Math.max(20, gap()); setZoom(zoom * pinch / g); pinch = g; } });
+for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) $('view').addEventListener(n, e => { fingers.delete(e.pointerId); if (fingers.size < 2) pinch = 0; });
+$('view').addEventListener('wheel', e => { e.preventDefault(); if (started) setZoom(zoom * Math.exp(clamp(e.deltaY, -120, 120) * .0012)); }, { passive: false });
+for (const n of ['gesturestart', 'gesturechange', 'selectstart', 'dragstart', 'contextmenu']) document.addEventListener(n, e => { if (!e.target.closest?.('#card details') || n[0] === 'g') e.preventDefault(); });
 const cvs = $('view'), ray = new T.Raycaster(), ptr = new T.Vector2(); let drag = null;
 cvs.addEventListener('pointerdown', e => { if (!started || drag) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, m: 0 }; cvs.setPointerCapture(e.pointerId); $('list').hidden = true; $('listBtn').setAttribute('aria-expanded', false); });
 const pick = e => { ptr.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(ptr, cam); const o = ray.ray, hit = ray.intersectObjects(hits, false).find(i => i.object !== head || dead <= 0 && inHead(i.uv)); return { o, tF: o.direction.y < -.01 ? -o.origin.y / o.direction.y : 1e9, hit, p: hit && (hit.object === head ? PROPS.find(q => q.id === 'head') : PROPS.find(q => q.id === hit.object.userData.id)) }; };
-cvs.addEventListener('pointermove', e => { if (!drag) { if (started && !touch) { const k = pick(e); hover = k.p && k.hit.distance < k.tF + .1 && k.p.id !== 'studio' ? k.p : null; cvs.style.cursor = hover ? 'pointer' : ''; } return; } if (e.pointerId !== drag.id) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.m += Math.abs(dx) + Math.abs(dy); const k = cam.fov / innerHeight * Math.PI / 180 * 1.15; if (drag.m > 6) { if (going) going.free = true; me.yaw += dx * k; me.pitch = clamp(me.pitch + dy * k, -1.2, 1.2); } });
+cvs.addEventListener('pointermove', e => { if (!drag) { if (started && !touch) { const k = pick(e); hover = k.p && k.hit.distance < k.tF + .1 && k.p.id !== 'studio' ? k.p : null; cvs.style.cursor = hover ? 'pointer' : ''; } return; } if (e.pointerId !== drag.id) return; if (pinch) { drag.x = e.clientX; drag.y = e.clientY; return; } const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.m += Math.abs(dx) + Math.abs(dy); const k = cam.fov / innerHeight * Math.PI / 180 * 1.15; if (drag.m > 6) { if (going) going.free = true; me.yaw += dx * k; me.pitch = clamp(me.pitch + dy * k, -1.2, 1.2); } });
 const up = e => { if (!drag || e.pointerId !== drag.id) return; const tap = drag.m <= 6 && e.type === 'pointerup'; drag = null; if (!tap) return; const { o, tF, hit, p } = pick(e);
   if (p && hit.distance < tF + .1) { if (hit.distance < 3.4 && p.id === 'bellows') pump(); else if (hit.distance < 3.4 && p.id === 'tap') leak(); else if (tell && p.id !== 'studio') { hover = p; clearTimeout(hoverT); hoverT = setTimeout(() => hover = null, 3500); } return; }
   if (!hit && tF < 11) { const q = o.at(tF, v3); if (free(q.x, q.z)) { hide(); fovGoal = 60; go(q.x, q.z); } } };
@@ -255,7 +265,7 @@ $('list').onclick = e => { const b = e.target.closest('button'); if (b) { $('lis
 
 /* ---------- 매 순간 ---------- */
 function fit() { R.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); } addEventListener('resize', fit); fit();
-let last = performance.now(), oy = 0, sx = 0; const wideF = () => innerWidth / innerHeight < .8 ? 66 : 58;
+let last = performance.now(), oy = 0, sx = 0; const wideF = () => clamp((innerWidth / innerHeight < .8 ? 72 : 58) * zoom, 28, 100);
 function tick(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now; const ox = me.x, oz = me.z;
   if (started) {
@@ -282,16 +292,16 @@ function tick(now) {
   if (filming && vid.currentTime > 14.6) doorGoal = 1; doorOpen += (doorGoal - doorOpen) * Math.min(1, dt * 3.4); leaves[0].rotation.y = doorOpen * 1.5; leaves[1].rotation.y = -doorOpen * 1.5;
   flatU.value += (flatGoal - flatU.value) * Math.min(1, dt * 2.6); glassM.depthWrite = flatU.value > .02; if (flatU.value < .0005 && !flatGoal) flatU.value = 0;
   const cz = 3.1 + 7 * 130 / size[Math.round(clamp(frame, 0, NF - 1))]; if (!cart.position.z) cart.position.z = CZ; cart.position.z += (clamp(cz, 5.1, 9.8) - cart.position.z) * Math.min(1, dt * 6); cart.position.y = slope(cart.position.z); { const h = headP.v; h.set(px(725, 0, 4.3).x, sy + .16 + headU.s.value * HH, sz); } cartP.v.set(0, cart.position.y + 1.4, cart.position.z); cartShade.position.z = cart.position.z; cartHot.position.z = cart.position.z; cartHot.updateMatrixWorld();
-  const fg = fovGoal === 34.5 && innerWidth > innerHeight * .8 ? 34.5 : wideF(); if (Math.abs(cam.fov - fg) > .03) { cam.fov += (fg - cam.fov) * Math.min(1, dt * (calm || !started ? 60 : 1.8)); cam.updateProjectionMatrix(); }
-  dust.material.uniforms.t.value = calm ? 0 : now / 1000; cam.position.set(me.x, me.y + bob, me.z); cam.rotation.set(me.pitch, me.yaw, 0, 'YXZ');
+  const fg = fovGoal === 34.5 && innerWidth > innerHeight * .8 ? 34.5 : wideF(); if (Math.abs(cam.fov - fg) > .03) { cam.fov += (fg - cam.fov) * Math.min(1, dt * (calm || !started ? 60 : zoomT > 0 ? 12 : 1.8)); cam.updateProjectionMatrix(); }
+  zoomT -= dt; dust.material.uniforms.t.value = calm ? 0 : now / 1000; cam.position.set(me.x, me.y + bob, me.z); cam.rotation.set(me.pitch, me.yaw, 0, 'YXZ');
   room.cam1.visible = sh1.visible = Math.hypot(me.x, me.z) > .7; room.cam2.visible = sh2.visible = Math.hypot(me.x, me.z - 3.1) > .5;
   const m = $('cardIn').querySelector('.meter'); if (m) { m.firstChild.style.width = clamp(air, 0, 1) * 100 + '%'; m.classList.toggle('hot', air > .9); } const ct = $('ct'); if (ct && document.activeElement !== ct) ct.value = clamp(air, 0, 1) * 100;
   { const ty = open && innerWidth <= 760 ? Math.min($('card').offsetHeight, innerHeight * .5) / 2 : 0; const tx = open && innerWidth > 760 ? -$('card').getBoundingClientRect().right / 2 * .8 : 0, k = calm ? 1 : Math.min(1, dt * 5); oy += (ty - oy) * k; sx += (tx - sx) * k; if (Math.abs(oy) + Math.abs(sx) > .5) cam.setViewOffset(innerWidth, innerHeight, sx, oy, innerWidth, innerHeight); else if (cam.view?.enabled) cam.clearViewOffset(); cam.updateMatrixWorld(); }
-  if (live) paint(); if (started && tell) marks(); $('stick').style.setProperty('--up', open && innerWidth <= 760 ? $('card').offsetHeight + 4 + 'px' : '0px'); R.render(S, cam); requestAnimationFrame(tick);
+  if (live) paint(); if (started && tell) marks(); document.body.style.setProperty('--up', open && innerWidth <= 760 ? $('card').offsetHeight + 4 + 'px' : '0px'); R.render(S, cam); requestAnimationFrame(tick);
 }
-let settle = null; count(); $('how').textContent = touch ? '왼쪽 원을 밀어 걷고, 화면을 끌어 둘러봅니다.' : '방향키나 WASD로 걷고, 마우스로 끌어 둘러봅니다.';
-if (innerWidth / innerHeight < .8) cam.fov = 66; cam.updateProjectionMatrix();
+let settle = null; count(); $('how').textContent = touch ? '왼쪽 원을 밀어 걷고, 화면을 끌어 둘러봅니다. 두 손가락으로 넓게 보거나 당겨 봅니다.' : '방향키나 WASD로 걷고, 마우스로 끌어 둘러봅니다. 휠로 넓게 보거나 당겨 봅니다.';
+if (innerWidth / innerHeight < .8) cam.fov = 72; cam.updateProjectionMatrix();
 $('enter').disabled = false; $('enter').textContent = '영화 속으로 들어가기';
-$('enter').onclick = () => { started = true; $('intro').classList.add('gone'); setTimeout(() => $('intro').hidden = true, 1200); $('bar').hidden = false; setTell(tell); $('stick').hidden = !touch; try { ac ||= new AudioContext(); ac.resume?.(); } catch { } setFilm(true); setTimeout(() => { if (!going && Math.hypot(me.x, me.z) < .1) { fovGoal = 60; go(0, -.9, [0, 1.25, -6]); if (filming) say('영화가 흐르고 있습니다. 걸어 들어가 보세요.', 6000); } }, calm ? 0 : 2600); };
+$('enter').onclick = () => { started = true; $('intro').classList.add('gone'); setTimeout(() => $('intro').hidden = true, 1200); $('bar').hidden = false; setTell(tell); $('stick').hidden = $('zoom').hidden = !touch; try { ac ||= new AudioContext(); ac.resume?.(); } catch { } setFilm(true); setTimeout(() => { if (!going && Math.hypot(me.x, me.z) < .1) { fovGoal = 60; go(0, -.9, [0, 1.25, -6]); if (filming) say('영화가 흐르고 있습니다. 걸어 들어가 보세요.', 6000); } }, calm ? 0 : 2600); };
 requestAnimationFrame(tick);
 if (/[?&]debug/.test(location.search)) window.__ = { me, PROPS, visit, setFilm, pump, pop, vid, go, show, hide, cam, S, room, free, route, set tall(v) { tall = v; }, set fov(v) { fovGoal = v; }, set air(v) { air = v; }, get air() { return air; }, get frame() { return frame; }, get going() { return going; }, get ghost() { return ghost; } };

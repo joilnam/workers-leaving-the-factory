@@ -63,6 +63,14 @@ label{display:block;font-weight:600;font-size:15px}
 .ends{display:flex;justify-content:space-between;font-size:13px;color:var(--mid);margin-top:-6px}
 #stick{position:fixed;left:18px;bottom:calc(20px + env(safe-area-inset-bottom,0px));width:112px;height:112px;border-radius:50%;background:#0f11118c;border:2px solid #ffffff80;touch-action:none;z-index:2}
 #stick i{position:absolute;left:31px;top:31px;width:46px;height:46px;border-radius:50%;background:var(--paper)}
+#zoom{position:fixed;right:14px;bottom:calc(26px + env(safe-area-inset-bottom,0px));display:grid;gap:8px;z-index:2}
+#zoom button{width:48px;height:48px;padding:0;border-radius:50%;background:#101211d9;font-size:24px;line-height:1}
+#zoom button:disabled{opacity:.4}
+html,body,button,#stick,#stick i,#marks,#bar,#intro,label,summary{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body,button,#stick,#stick i{touch-action:none}
+#card,#list,#card button,#card summary,#list button{touch-action:pan-y}
+#card input[type=range]{touch-action:none}
+#card img{-webkit-user-drag:none}
 #hint{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);margin:0;background:#101211e0;padding:9px 16px;border-radius:4px;font-size:15px;text-align:center;max-width:calc(100vw - 32px);width:max-content;pointer-events:none;z-index:2}
 #iris{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,#0000 55%,#0009 118%)}
 #grain{position:fixed;inset:-120px;pointer-events:none;opacity:.09;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='.33 .33 .33 0 0 .33 .33 .33 0 0 .33 .33 .33 0 0 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");animation:grain .5s steps(1) infinite}
@@ -76,7 +84,7 @@ label{display:block;font-weight:600;font-size:15px}
  #bar{gap:5px}
  #bar button{padding:0 12px;font-size:14px}
  body.reading #hint{display:none}
- #stick{margin-bottom:var(--up,0px)}
+ #stick,#zoom{margin-bottom:var(--up,0px)}
  #hint{bottom:calc(146px + env(safe-area-inset-bottom,0px))}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
