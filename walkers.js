@@ -31,7 +31,7 @@ export async function makeWalkers({ url, U }) {
       GL
     }`;
   const frag = `uniform sampler2D map,mask;uniform float fade,flick;varying vec2 vU;varying vec3 vP;varying vec4 vC;varying vec2 vA;
-    vec2 cell(float c,vec2 u){ u=clamp(u,vec2(.02),vec2(.98,.99)); return vec2((mod(c,${W}.)+u.x)/${W}.,1.-(floor(c/${W}.)+1.-u.y)/${HH}.); }
+    vec2 cell(float c,vec2 u){ c=floor(c+.5); u=clamp(u,vec2(.02),vec2(.98,.99)); return vec2((mod(c,${W}.)+u.x)/${W}.,1.-(floor(c/${W}.)+1.-u.y)/${HH}.); }
     float M(vec2 u){ return mix(texture2D(mask,cell(vC.x,u)).r,texture2D(mask,cell(vC.y,u)).r,vC.z); }
     vec3 C(vec2 u){ return vec3(mix(texture2D(map,cell(vC.x,u)).r,texture2D(map,cell(vC.y,u)).r,vC.z)); }`;
   const quad = new THREE.PlaneGeometry(1, 1); quad.translate(0, .5, 0);

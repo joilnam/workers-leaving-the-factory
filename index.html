@@ -24,6 +24,13 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 #top{position:fixed;top:calc(16px + env(safe-area-inset-top));right:16px;display:flex;gap:8px}
 #stick{position:fixed;width:110px;height:110px;margin:-55px;border:1px solid #fff9;border-radius:50%;pointer-events:none;background:#0004}
 #stick i{position:absolute;left:35px;top:35px;width:40px;height:40px;border-radius:50%;background:#fffb}
+#pad{position:fixed;left:calc(16px + env(safe-area-inset-left));bottom:calc(20px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,56px);gap:6px;z-index:2;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#pad button{height:56px;padding:0;display:grid;place-items:center;touch-action:none}
+#pad button:first-child{grid-column:2}
+#pad button:nth-child(2){grid-column:1}
+#pad button.on{background:#eee;color:#111}
+#pad svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;pointer-events:none}
+@media(max-width:900px){#play{bottom:calc(158px + env(safe-area-inset-bottom))}}
 [hidden]{display:none!important}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
@@ -33,12 +40,18 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 <div id="vig"></div><div id="fade"></div>
 <div id="stick" hidden><i></i></div>
 <div id="top"><button id="snd" aria-pressed="false" hidden>소리 끄기</button><button id="back" hidden>스크린으로</button></div>
+<div id="pad" role="group" aria-label="이동" hidden>
+  <button data-k="KeyW" aria-label="앞으로"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button>
+  <button data-k="KeyA" aria-label="왼쪽으로"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button data-k="KeyS" aria-label="뒤로"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button>
+  <button data-k="KeyD" aria-label="오른쪽으로"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+</div>
 <div class="ui" id="intro">
   <h1>공장을 나서는 노동자들</h1>
   <p id="credit">루이 뤼미에르의 1895년 필름에서 사람과 거리를 떼어내 입체로 세웠습니다</p>
   <div class="row"><button class="main" id="enter" disabled>필름을 불러오는 중</button><button id="vr" hidden>VR로 보기</button></div>
 </div>
 <div class="ui" id="play" hidden><p id="hint"></p></div>
-<script type="module" src="./main.js?v=5"></script>
+<script type="module" src="./main.js?v=6"></script>
 </body>
 </html>

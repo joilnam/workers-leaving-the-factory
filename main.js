@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { makeCinematographe } from './camera.js';
 import { buildStreet } from './street.js?v=5';
-import { makeWalkers } from './walkers.js?v=5';
+import { makeWalkers } from './walkers.js?v=6';
 
 const $ = id => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp, smooth = THREE.MathUtils.smoothstep;
@@ -128,8 +128,8 @@ let mode = 'room', tween = 0, hintTimer;
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 function hint(s) { $('hint').textContent = s; $('hint').style.opacity = 1; clearTimeout(hintTimer); hintTimer = setTimeout(() => { $('hint').style.opacity = 0; }, 9000); }
 function setWorld() {
-  mode = 'world'; Object.assign(player, { x: 0, z: -START, yaw: 0, pitch: 0 }); $('play').hidden = $('back').hidden = false;
-  hint(matchMedia('(pointer:coarse)').matches ? '왼쪽을 밀어 걷고 오른쪽을 밀어 둘러보세요. 사람들 사이로 들어갈 수 있습니다' : 'WASD나 방향키로 걷고 드래그해 둘러보세요. 사람들 사이로 들어갈 수 있습니다');
+  mode = 'world'; Object.assign(player, { x: 0, z: -START, yaw: 0, pitch: 0 }); $('play').hidden = $('back').hidden = $('pad').hidden = false;
+  hint(matchMedia('(pointer:coarse)').matches ? '화살표 버튼을 누르고 있으면 걷고, 화면을 밀면 둘러봅니다' : '화살표 버튼이나 WASD로 걷고, 드래그해 둘러보세요');
 }
 function enter() {
   if (mode !== 'room' || $('enter').disabled) return;
@@ -139,14 +139,25 @@ function enter() {
 function leave() {
   if (mode !== 'world') return;
   mode = 'room'; room.visible = true; world.visible = false; U.fade.value = 0; head.set(0, H, 0); player.yaw = 0;
-  $('play').hidden = $('back').hidden = true; $('intro').hidden = false;
+  $('play').hidden = $('back').hidden = $('pad').hidden = true; release(); $('intro').hidden = false;
 }
 $('enter').onclick = enter; $('back').onclick = leave;
 
 /* ---------- 이동 ---------- */
 const keys = new Set();
 addEventListener('keydown', e => { if (/^(Arrow|Key[WASD])/.test(e.code) && mode === 'world') { keys.add(e.code); if (e.code.startsWith('Arrow')) e.preventDefault(); } if (e.code === 'Escape') leave(); });
-addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
+addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => release());
+// 이동 버튼: 누르고 있는 동안 걷는다
+const pads = [...$('pad').children];
+function release() { keys.clear(); pads.forEach(b => b.classList.remove('on')); }
+for (const b of pads) {
+  const set = on => { on ? keys.add(b.dataset.k) : keys.delete(b.dataset.k); b.classList.toggle('on', on); }, off = () => set(false);
+  b.addEventListener('pointerdown', e => { if (e.button) return; b.setPointerCapture(e.pointerId); set(true); });
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) b.addEventListener(n, off);
+  b.addEventListener('keydown', e => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); set(true); } });
+  b.addEventListener('keyup', e => { if (e.code === 'Enter' || e.code === 'Space') off(); });
+  b.addEventListener('contextmenu', e => e.preventDefault());
+}
 const stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 }, drag = { id: null, x: 0, y: 0 }, cv = $('c');
 cv.addEventListener('pointerdown', e => {
   if (mode !== 'world') return;
