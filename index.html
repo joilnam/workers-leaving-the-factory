@@ -18,6 +18,7 @@ h1{font-family:"Nanum Myeongjo",AppleMyungjo,Batang,serif;font-weight:400;font-s
 p{margin:0;font-size:14px;line-height:1.6;color:#bbb}
 .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 button{pointer-events:auto;font:inherit;font-size:15px;min-height:44px;padding:0 20px;border:1px solid #888;border-radius:2px;background:rgba(0,0,0,.72);color:#fff;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
 button.main{background:#eee;color:#111;border-color:#eee}
 button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 #hint{background:rgba(0,0,0,.72);color:#fff;padding:8px 14px;transition:opacity .8s}
@@ -29,14 +30,14 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 </head>
 <body>
-<canvas id="c" tabindex="0" aria-label="3D로 재현한 1895년 공장 앞 거리"></canvas>
+<canvas id="c" tabindex="0" aria-label="1895년 필름을 입체로 세운 공장 앞 거리"></canvas>
 <canvas id="grain" width="320" height="200"></canvas><div id="vig"></div><div id="fade"></div>
 <div id="stick" hidden><i></i></div>
 <div id="top"><button id="snd" aria-pressed="false" hidden>소리 끄기</button><button id="back" hidden>스크린으로</button></div>
 <div class="ui" id="intro">
   <h1>공장을 나서는 노동자들</h1>
-  <p id="credit">루이 뤼미에르의 1895년 영화를 3D로 재현한 장면입니다</p>
-  <div class="row"><button class="main" id="enter">안으로 들어가기</button><button id="vr" hidden>VR로 보기</button></div>
+  <p id="credit">루이 뤼미에르의 1895년 필름에서 사람과 거리를 떼어내 입체로 세웠습니다</p>
+  <div class="row"><button class="main" id="enter" disabled>필름을 불러오는 중</button><button id="vr" hidden>VR로 보기</button></div>
 </div>
 <div class="ui" id="play" hidden><p id="hint"></p></div>
 <script type="module" src="./main.js"></script>
