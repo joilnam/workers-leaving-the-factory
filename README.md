@@ -1,6 +1,6 @@
-# 공장을 나서는 노동자들, 안으로
+# 공장을 나서는 노동자들, 영화 속으로
 
-1895년 뤼미에르 필름 속 거리로 걸어 들어가는 WebXR 작업입니다.
+1895년 뤼미에르 형제의 필름 속 거리로 걸어 들어가는 WebXR 작업입니다.
 
 https://joilnam.github.io/workers-leaving-the-factory/
 

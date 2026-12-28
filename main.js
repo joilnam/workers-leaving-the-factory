@@ -21,7 +21,7 @@ const scene = new THREE.Scene(), room = new THREE.Group(), world = new THREE.Gro
 const video = document.createElement('video');
 Object.assign(video, { src: './assets/film.mp4?v=5', muted: true, loop: true, playsInline: true, preload: 'auto' });
 const film = new THREE.VideoTexture(video); film.colorSpace = THREE.NoColorSpace; film.generateMipmaps = false; film.minFilter = film.magFilter = THREE.LinearFilter;
-const ready = () => { $('enter').disabled = false; $('enter').textContent = '안으로 들어가기'; };
+const ready = () => { $('enter').disabled = false; $('enter').textContent = '영화 속으로 들어가기'; };
 video.addEventListener('canplay', ready, { once: true });
 video.addEventListener('error', () => { $('credit').textContent = '필름을 불러오지 못했습니다. 새로고침해 주세요'; });
 const play = () => video.play().catch(() => {}); play(); addEventListener('pointerdown', play);
@@ -116,7 +116,7 @@ const screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), new THREE.Sha
   fragmentShader: 'uniform sampler2D film;uniform float flick;varying vec2 vUv;void main(){gl_FragColor=vec4(texture2D(film,vec2(vUv.x,1./3.+.001+vUv.y*.6656)).rgb*flick,1.);}',
 }));
 screenMesh.position.y = H; room.add(screenMesh);
-const vrText = label('트리거를 당기면 안으로 들어갑니다', 1.3, .16, 50); vrText.position.set(0, H - SH / 2 - .16, .02); vrText.visible = false; room.add(vrText);
+const vrText = label('트리거를 당기면 영화 속으로 들어갑니다', 1.3, .16, 50); vrText.position.set(0, H - SH / 2 - .16, .02); vrText.visible = false; room.add(vrText);
 
 const rig = new THREE.Group(), camera = new THREE.PerspectiveCamera(40, 1, .08, 130); camera.rotation.order = 'YXZ'; rig.add(camera); scene.add(rig);
 function layout() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
