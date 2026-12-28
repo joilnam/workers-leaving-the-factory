@@ -15,6 +15,7 @@ export function buildStreet({ WALL, GATE, GATE_TOP, img, flick, fade }) {
   const pane = canvas(64, 128, (x, w, h) => { const q = x.createLinearGradient(0, 0, w, h); q.addColorStop(0, G(70)); q.addColorStop(.5, G(22)); q.addColorStop(1, G(40)); x.fillStyle = q; x.fillRect(0, 0, w, h); x.fillStyle = G(205); x.fillRect(0, 0, w, 5); x.fillRect(0, h - 5, w, 5); x.fillRect(0, 0, 5, h); x.fillRect(w - 5, 0, 5, h); x.fillRect(30, 0, 5, h); x.fillRect(0, 42, w, 3); x.fillRect(0, 84, w, 3); });
   const stoneT = canvas(128, 128, (x, w, h) => { x.fillStyle = G(188); x.fillRect(0, 0, w, h); for (let i = 0; i < 160; i++) { x.fillStyle = `rgba(60,60,60,${R(.05, .25)})`; x.fillRect(R(0, w), R(0, h), R(1, 5), R(1, 3)); } });
 
+  const walkT = canvas(512, 512, (x, w, h) => { x.fillStyle = G(222); x.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { const v = R(120, 250); x.fillStyle = `rgba(${v | 0},${v | 0},${v | 0},.35)`; x.fillRect(R(0, w), R(0, h), R(1, 4), R(1, 3)); } x.strokeStyle = 'rgba(40,40,40,.5)'; x.lineWidth = 1.2; for (let i = 0; i < 5; i++) { let a = R(0, w), b = R(0, h); x.beginPath(); x.moveTo(a, b); for (let k = 0; k < 9; k++) x.lineTo(a += R(-26, 26), b += R(4, 26)); x.stroke(); } });
   const leafT = canvas(256, 256, (x, w, h) => { x.clearRect(0, 0, w, h); for (let i = 0; i < 420; i++) { const a = R(0, 6.28), q = Math.sqrt(rnd()) * 112, v = R(30, 150); x.fillStyle = G(v); x.beginPath(); x.ellipse(128 + Math.cos(a) * q, 128 + Math.sin(a) * q, R(4, 10), R(3, 6), R(0, 3), 0, 7); x.fill(); } });
   const setts = canvas(1024, 1024, (x, w, h) => { // 둥글게 깔린 돌길
     x.fillStyle = G(62); x.fillRect(0, 0, w, h);
@@ -48,7 +49,7 @@ export function buildStreet({ WALL, GATE, GATE_TOP, img, flick, fade }) {
   const M = {
     p0: mat(P(), .95, { wall: 1 }), p1: mat(P(), .68, { wall: 1 }), p2: mat(P(), .45, { wall: 1 }), base: mat(P(), .3, { wall: 1 }),
     stone: mat(stoneT, 1), tile: mat(tiles, .8), shut: mat(louver, .9), shutD: mat(louver, .45), wood: mat(planks, .85), pane: mat(pane, 1), iron: mat(stoneT, .12), leaf: mat(leafT, 1, { alphaTest: .5 }), bark: mat(planks, .6),
-    cobble: mat(setts, 1), walk: mat(stoneT, .95), dark: new THREE.MeshBasicMaterial({ color: 0x050505 }),
+    cobble: mat(setts, 1), walk: mat(walkT, 1), dark: new THREE.MeshBasicMaterial({ color: 0x050505 }),
   };
   const bag = {}, Q = new THREE.Quaternion(), E = new THREE.Euler(), T = new THREE.Matrix4();
   // 질감이 실제 크기에 맞도록 월드 좌표로 UV를 만든다
@@ -111,26 +112,35 @@ export function buildStreet({ WALL, GATE, GATE_TOP, img, flick, fade }) {
   for (const tx of [-32, -23.5, -15, -7, 6.5, 14.5, 23, 31.5]) tree(tx + R(-.4, .4), 4.3, R(.95, 1.12));
   tree(-7, 11, 1.25); tree(4, 11.5, 1.15);
   function lamp(lx, lz) { put('iron', new THREE.CylinderGeometry(.04, .06, 3.1, 8), lx, 1.55, lz); put('iron', new THREE.CylinderGeometry(.09, .14, .7, 8), lx, .35, lz); box('iron', .6, .035, .035, lx, 2.85, lz); put('pane', new THREE.CylinderGeometry(.17, .1, .42, 6), lx, 3.32, lz); put('iron', new THREE.ConeGeometry(.21, .2, 6), lx, 3.63, lz); }
-  for (const [lx, lz] of [[-5.6, -9.4], [-19, -9.4], [8.4, -9.4], [21, -9.4], [-11, 3.2], [2.8, 3.2], [18, 3.2]]) lamp(lx, lz);
+  for (const [lx, lz] of [[-6.4, -8.1], [-19, -8.1], [9.2, -8.1], [21, -8.1], [-11, 3.2], [2.8, 3.2], [18, 3.2]]) lamp(lx, lz);
   { // 손수레, 나무통, 상자
-    const cx = 6.6, cz = -10.7; box('wood', 1.7, .1, .95, cx, .72, cz); for (const k of [-1, 1]) { box('wood', 1.7, .32, .06, cx, .92, cz + k * .46); put('wood', new THREE.TorusGeometry(.5, .045, 6, 24), cx - .1, .5, cz + k * .56); for (let i = 0; i < 5; i++) put('wood', new THREE.CylinderGeometry(.018, .018, .98, 5), cx - .1, .5, cz + k * .56, { r: [0, 0, i * Math.PI / 5] }); box('wood', 1.3, .05, .06, cx + 1.4, .66, cz + k * .36, { r: [0, 0, -.12] }); }
+    const cx = 9.6, cz = -5.9; box('wood', 1.7, .1, .95, cx, .72, cz); for (const k of [-1, 1]) { box('wood', 1.7, .32, .06, cx, .92, cz + k * .46); put('wood', new THREE.TorusGeometry(.5, .045, 6, 24), cx - .1, .5, cz + k * .56); for (let i = 0; i < 5; i++) put('wood', new THREE.CylinderGeometry(.018, .018, .98, 5), cx - .1, .5, cz + k * .56, { r: [0, 0, i * Math.PI / 5] }); box('wood', 1.3, .05, .06, cx + 1.4, .66, cz + k * .36, { r: [0, 0, -.12] }); }
     for (const [bx, bz] of [[-6.7, -11.6], [-7.35, -11.55], [-7, -11], [10.6, -11.5]]) { put('wood', new THREE.LatheGeometry([[.25, 0], [.32, .25], [.34, .45], [.32, .65], [.25, .9], [0, .9]].map(p => new THREE.Vector2(...p)), 14), bx, .12, bz); for (const y of [.35, .8]) put('iron', new THREE.CylinderGeometry(.338, .338, .05, 14, 1, true), bx, y, bz); }
     box('wood', .7, .5, .5, 11.5, .37, -11.6, { r: [0, .2, 0] }); box('wood', .55, .4, .45, 11.45, .82, -11.6, { r: [0, -.15, 0] });
   }
-  /* 땅 */
-  const pave = new THREE.PlaneGeometry(130, 60); put('cobble', pave, 0, -.012, -6, { r: [-Math.PI / 2, 0, 0], uv: 4.6 });
-  for (const [a, b] of [[-60, -6.2], [6.2, 60]]) { box('walk', b - a, .13, 2.7, (a + b) / 2, .055, -WALL + 1.35, { uv: 1.7 }); box('stone', b - a, .15, .2, (a + b) / 2, .06, -WALL + 2.75); }
-  box('walk', 120, .13, 4.4, 0, .055, OPP - 2.1, { uv: 1.7 }); box('stone', 120, .15, .22, 0, .06, OPP - 4.35);
-  for (const [a, b] of [[-60, -7], [7, 60]]) box('base', b - a, .02, .4, (a + b) / 2, 0, -WALL + 3.05, { uv: 3 }); // 배수로
+  /* 땅: 필름에서 잰 보도 경계(문 양옆에서 둥글게 꺾인다) */
+  put('cobble', new THREE.PlaneGeometry(130, 60), 0, -.07, -6, { r: [-Math.PI / 2, 0, 0], uv: 4.6 });
+  const curbL = [[-.02, 12.3], [0, 11.7], [-.12, 10.7], [-.38, 9.33], [-.61, 8.52], [-.93, 7.98], [-1.5, 7.72], [-2.3, 7.66], [-60, 7.66]], curbR = curbL.map(([a, b]) => [2.66 - a * (a < -3 ? 1 : .9), b]);
+  for (const [c, k] of [[curbL, -1], [curbR, 1]]) {
+    const q = new THREE.Shape(); q.moveTo(k * 60, 12.3); c.forEach(p => q.lineTo(...p)); q.closePath();
+    put('walk', new THREE.ExtrudeGeometry(q, { depth: .1, bevelEnabled: false }), 0, .012, 0, { r: [-Math.PI / 2, 0, 0], uv: 2.1 });
+    for (let i = 1; i < c.length; i++) { const [a, b] = c[i - 1], [d, e] = c[i], L = Math.hypot(d - a, e - b), n = Math.max(1, Math.round(L / 1.1)); for (let m = 0; m < n; m++) { const t = (m + .5) / n; box('stone', L / n - .012, .15, .2, a + (d - a) * t, -.05, -(b + (e - b) * t), { r: [0, Math.atan2(e - b, d - a), 0] }); } }
+  }
+  box('walk', 120, .13, 4.4, 0, -.035, OPP - 2.1, { uv: 2.1 }); box('stone', 120, .15, .22, 0, -.04, OPP - 4.35);
+for (const [a, b] of [[-60, -2], [4.7, 60]]) box('base', b - a, .02, .38, (a + b) / 2, -.068, -7.42, { uv: 3 }); // 배수로
   for (let i = 0; i < 7; i++) { tree(-R(56, 62), -11 + i * 3, 1.35); if (i < 2 || i > 4) tree(R(56, 62), -11 + i * 3, 1.3); }
   // 거리 끝의 성당 종탑
   box('p0', 6, 15, 6, 66, 7.5, -3, { uv: 3.2 }); box('stone', 6.5, .4, 6.5, 66, 15.1, -3); box('stone', 6.4, .3, 6.4, 66, 9.6, -3); put('tile', new THREE.ConeGeometry(4.4, 10, 4), 66, 20.2, -3, { r: [0, Math.PI / 4, 0] }); box('pane', .1, 3.2, 1.6, 62.97, 12.2, -3); box('pane', .1, 1.8, 1.8, 62.97, 7.4, -3); box('wood', .1, 3.2, 1.9, 62.97, 1.6, -3); box('p1', 14, 9, 11, 75, 4.5, -3, { uv: 3.2 });
   for (const [m, a] of Object.entries(bag)) { const o = new THREE.Mesh(mergeGeometries(a), M[m]); o.castShadow = o.receiveShadow = true; o.material.side = m === 'leaf' ? THREE.DoubleSide : THREE.FrontSide; g.add(o); a.forEach(q => q.dispose()); }
 
+  { // 필름에서 문 앞 돌길에 드리운 나무 그늘. 나무는 화면 밖이라 그림자만 만든다
+    const a = []; for (let i = 0; i < 95; i++) { const q = new THREE.PlaneGeometry(R(.7, 1.5), R(.7, 1.5)); T.compose(new THREE.Vector3(-3.6 + R(-3.2, 2.6), 9 + R(-.8, .8), -2.3 + R(-2.2, 2.4)), Q.setFromEuler(E.set(R(-2.2, -.9), 0, R(0, 6))), new THREE.Vector3(1, 1, 1)); a.push(q.applyMatrix4(T)); }
+    const o = new THREE.Mesh(mergeGeometries(a), new THREE.MeshBasicMaterial({ map: leafT, alphaTest: .5, colorWrite: false, depthWrite: false, side: THREE.DoubleSide })); o.castShadow = true; g.add(o);
+  }
   /* 하늘과 햇빛 */
   g.add(new THREE.Mesh(new THREE.SphereGeometry(95, 24, 14), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { flick, fade }, vertexShader: 'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 p;uniform float flick,fade;void main(){gl_FragColor=vec4(vec3(mix(.93,.8,smoothstep(.05,.9,p.y))+(fract(sin(dot(floor(gl_FragCoord.xy*.7),vec2(12.99,78.23))*flick)*43758.5)-.5)*.045)*flick*fade,1.);}' })));
   const sun = new THREE.DirectionalLight(0xffffff, 3.9); sun.position.set(-11, 19, 12); sun.target.position.set(0, 0, -4); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096);
   Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 22, bottom: -22, near: 1, far: 70 }); sun.shadow.normalBias = .05;
   g.add(sun, sun.target, new THREE.HemisphereLight(0xffffff, 0x777777, .95));
-  return { group: g, fog: new THREE.Fog(sky, 26, 105) };
+  return { group: g, planks, fog: new THREE.Fog(sky, 26, 105) };
 }
