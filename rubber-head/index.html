@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>고무 머리 실험실</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Song+Myung&family=Noto+Sans+KR:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="걸어 다닐 수 있는 실험실과 촬영소"></canvas>
+<div id="marks" hidden></div>
+
+<header id="bar" hidden>
+  <button id="listBtn" aria-expanded="false" aria-controls="list">목록</button>
+  <button id="filmBtn">필름 틀기</button>
+  <button id="tellBtn">설명 끄기</button>
+  <button id="soundBtn" aria-pressed="true">소리 켜짐</button>
+</header>
+<nav id="list" hidden aria-label="이야기 목록"></nav>
+
+<section id="intro">
+  <div>
+    <h1>고무 머리 실험실</h1>
+    <p>1901년 조르주 멜리에스가 만든 영화 속으로 들어갑니다. 방 안을 걸어 다니다 흰 점이 보이면 눌러 보세요. 뒤를 돌아보면 이 장면을 찍은 촬영소가 있습니다.</p>
+    <button id="enter" disabled>필름을 불러오는 중</button>
+    <small id="how"></small>
+  </div>
+</section>
+
+<aside id="card" hidden aria-live="polite">
+  <button id="close" aria-label="닫기"><svg viewBox="0 0 20 20" width="20" height="20"><path d="M4 4l12 12M16 4L4 16" stroke="currentColor" stroke-width="2"/></svg></button>
+  <div id="cardIn"></div>
+</aside>
+
+<div id="stick" hidden aria-hidden="true"><i></i></div>
+<p id="hint" hidden></p>
+<div id="grain"></div>
+<div id="iris"></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>
