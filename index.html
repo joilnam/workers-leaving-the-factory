@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>공장을 나서는 노동자들, 안으로</title>
+<meta name="description" content="1895년 뤼미에르 영화 속 거리로 걸어 들어가는 WebXR 데모">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#050505;color:#eee;overflow:hidden;font-family:"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;word-break:keep-all}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline:0}
+canvas#c:active{cursor:grabbing}
+#grain{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:.13;mix-blend-mode:overlay;image-rendering:pixelated}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.5))}
+#fade{position:fixed;inset:0;background:#000;pointer-events:none;opacity:0;transition:opacity .35s}
+.ui{position:fixed;left:0;right:0;bottom:calc(24px + env(safe-area-inset-bottom));padding:0 20px;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;pointer-events:none}
+h1{font-family:"Nanum Myeongjo",AppleMyungjo,Batang,serif;font-weight:400;font-size:clamp(20px,3vw,30px);margin:0}
+p{margin:0;font-size:14px;line-height:1.6;color:#bbb}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+button{pointer-events:auto;font:inherit;font-size:15px;min-height:44px;padding:0 20px;border:1px solid #888;border-radius:2px;background:rgba(0,0,0,.72);color:#fff;cursor:pointer}
+button.main{background:#eee;color:#111;border-color:#eee}
+button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+#hint{background:rgba(0,0,0,.72);color:#fff;padding:8px 14px;transition:opacity .8s}
+#top{position:fixed;top:calc(16px + env(safe-area-inset-top));right:16px;display:flex;gap:8px}
+#stick{position:fixed;width:110px;height:110px;margin:-55px;border:1px solid #fff9;border-radius:50%;pointer-events:none;background:#0004}
+#stick i{position:absolute;left:35px;top:35px;width:40px;height:40px;border-radius:50%;background:#fffb}
+[hidden]{display:none!important}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="3D로 재현한 1895년 공장 앞 거리"></canvas>
+<canvas id="grain" width="320" height="200"></canvas><div id="vig"></div><div id="fade"></div>
+<div id="stick" hidden><i></i></div>
+<div id="top"><button id="snd" aria-pressed="false" hidden>소리 끄기</button><button id="back" hidden>스크린으로</button></div>
+<div class="ui" id="intro">
+  <h1>공장을 나서는 노동자들</h1>
+  <p id="credit">루이 뤼미에르의 1895년 영화를 3D로 재현한 장면입니다</p>
+  <div class="row"><button class="main" id="enter">안으로 들어가기</button><button id="vr" hidden>VR로 보기</button></div>
+</div>
+<div class="ui" id="play" hidden><p id="hint"></p></div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
