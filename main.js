@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { makeCinematographe } from './camera.js';
-import { buildStreet } from './street.js?v=5';
-import { makeWalkers } from './walkers.js?v=6';
+import { buildStreet } from './street.js?v=8';
+import { makeStories } from './stories.js?v=8';
+import { makeWalkers } from './walkers.js?v=8';
 
 const $ = id => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp, smooth = THREE.MathUtils.smoothstep;
@@ -19,7 +20,7 @@ const scene = new THREE.Scene(), room = new THREE.Group(), world = new THREE.Gro
 
 /* ---------- 필름: 위쪽은 원본 화면, 아래쪽은 거리와 윤곽 ---------- */
 const video = document.createElement('video');
-Object.assign(video, { src: './assets/film.mp4?v=5', muted: true, loop: true, playsInline: true, preload: 'auto' });
+Object.assign(video, { src: './assets/film.mp4?v=8', muted: true, loop: true, playsInline: true, preload: 'auto' });
 const film = new THREE.VideoTexture(video); film.colorSpace = THREE.NoColorSpace; film.generateMipmaps = false; film.minFilter = film.magFilter = THREE.LinearFilter;
 const ready = () => { $('enter').disabled = false; $('enter').textContent = '영화 속으로 들어가기'; };
 video.addEventListener('canplay', ready, { once: true });
@@ -29,7 +30,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) play
 
 const U = { film: { value: film }, fade: { value: 0 }, flick: { value: 1 }, deep: { value: 0 }, show: { value: 1 } };
 const loader = new THREE.TextureLoader();
-const img = n => { const t = loader.load('./assets/' + n + '?v=5'); t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; return t; };
+const img = n => { const t = loader.load('./assets/' + n + '?v=8'); t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; return t; };
 
 const street = buildStreet({ WALL, GATE, GATE_TOP, img, flick: U.flick, fade: U.fade }); world.add(street.group); scene.fog = street.fog;
 {
@@ -88,11 +89,11 @@ const people = new THREE.Group(); world.add(people);
   const uni = { film: U.film, fade: U.fade, flick: U.flick, show: U.show };
   const body = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, uniforms: uni, vertexShader: vert(false), fragmentShader: `${cut}uniform float fade,flick;
     vec3 T(vec2 i){return texture2D(film,vec2(i.x/960.,1.-clamp(i.y,2.,716.)/1080.)).rgb;}
-    void main(){ float al=cut(); vec3 v=cameraPosition-vP; al*=smoothstep(.35,.9,length(v)); if(al<.02)discard;
+    void main(){ float al=cut(); vec3 v=cameraPosition-vP; if(R(gl_FragCoord.xy)>smoothstep(.5,1.4,length(v))||al<.02)discard;
       vec3 col=T(vI);
-      // 뒤에서 보면 얼굴이 비치지 않도록 옷의 밝기만 남긴다
+      // 뒤에서 보면 옷은 그대로 두고, 얼굴 높이는 머리카락 색으로 뭉갠다
       float back=1.-smoothstep(-.2,.15,dot(normalize(v.xz),normalize(-vP.xz)));
-      if(back>0.){vec3 s=vec3(0.);for(int k=0;k<10;k++){float a=float(k)*2.4,q=5.+float(k)*2.6;s+=T(vI+vec2(cos(a),sin(a)*1.5)*q);}col=mix(col,s*.1*.62,back);}
+      if(back>0.){vec3 s=vec3(0.);for(int k=0;k<10;k++){float a=float(k)*2.4,q=5.+float(k)*2.6;s+=T(vI+vec2(cos(a),sin(a)*1.5)*q);}col=mix(col,mix(col*.86,s*.1*.42,smoothstep(1.2,1.34,vP.y)),back);}
       gl_FragColor=vec4(col*fade*flick,al); }` }));
   const gs = new THREE.BufferGeometry(); gs.setAttribute('position', g.attributes.position); gs.setAttribute('cell', g.attributes.cell); gs.setIndex(g.index); gs.setDrawRange(n * 6, n * 6);
   const shade = new THREE.Mesh(gs, new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.MultiplyBlending, premultipliedAlpha: true, uniforms: uni, vertexShader: vert(true), fragmentShader: `${cut}void main(){gl_FragColor=vec4(vec3(1.-.5*cut()),1.);}` }));
@@ -128,8 +129,8 @@ let mode = 'room', tween = 0, hintTimer;
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 function hint(s) { $('hint').textContent = s; $('hint').style.opacity = 1; clearTimeout(hintTimer); hintTimer = setTimeout(() => { $('hint').style.opacity = 0; }, 9000); }
 function setWorld() {
-  mode = 'world'; Object.assign(player, { x: 0, z: -START, yaw: 0, pitch: 0 }); $('play').hidden = $('back').hidden = $('pad').hidden = false;
-  hint(matchMedia('(pointer:coarse)').matches ? '화살표 버튼을 누르고 있으면 걷고, 화면을 밀면 둘러봅니다' : '화살표 버튼이나 WASD로 걷고, 드래그해 둘러보세요');
+  mode = 'world'; Object.assign(player, { x: 0, z: -START, yaw: 0, pitch: 0 }); $('play').hidden = $('back').hidden = $('pad').hidden = $('tale').hidden = false;
+  hint(matchMedia('(pointer:coarse)').matches ? '화살표 버튼으로 걷고, 바닥의 흰 원에 다가가면 이야기가 나옵니다' : '화살표 버튼이나 WASD로 걸어 보세요. 바닥의 흰 원에 다가가면 이야기가 나옵니다');
 }
 function enter() {
   if (mode !== 'room' || $('enter').disabled) return;
@@ -139,7 +140,7 @@ function enter() {
 function leave() {
   if (mode !== 'world') return;
   mode = 'room'; room.visible = true; world.visible = false; U.fade.value = 0; head.set(0, H, 0); player.yaw = 0;
-  $('play').hidden = $('back').hidden = $('pad').hidden = true; release(); $('intro').hidden = false;
+  $('play').hidden = $('back').hidden = $('pad').hidden = $('tale').hidden = true; release(); stories.close(); $('intro').hidden = false;
 }
 $('enter').onclick = enter; $('back').onclick = leave;
 
@@ -239,8 +240,10 @@ $('snd').onclick = () => { muted = !muted; if (master) master.gain.value = muted
 
 /* ---------- 화면 ---------- */
 const ease = k => k * k * (3 - 2 * k), rad = Math.PI / 360;
+const stories = makeStories({ $, fade: U.fade }); world.add(stories.group);
+$('tale').onclick = () => { const on = stories.toggle(); $('tale').textContent = on ? '이야기 끄기' : '이야기 켜기'; $('tale').setAttribute('aria-pressed', on); };
 let clock = 0, before = 0, laps = 0, walkers = null;
-makeWalkers({ url: n => './assets/' + n + '?v=5', U }).then(w => { walkers = w; world.add(w.group); });
+makeWalkers({ url: n => './assets/' + n + '?v=8', U }).then(w => { walkers = w; world.add(w.group); });
 let last = 0, tick = 0, slow = 0, seen = 0;
 renderer.setAnimationLoop(now => {
   const dt = Math.min(.05, (now - last) / 1000 || 0), xr = renderer.xr.isPresenting;
@@ -262,7 +265,7 @@ renderer.setAnimationLoop(now => {
     walkers?.set(clock + laps * d); U.show.value = smooth(t, 0, .7) * (1 - smooth(t, d - .8, d - .05));
   }
   if (mode === 'world') {
-    control(dt); U.fade.value = Math.min(1, U.fade.value + dt / (xr ? 1.4 : .6));
+    control(dt); stories.update(now, head, xr ? Math.atan2(-tmp.x, -tmp.z) : player.yaw, xr); U.fade.value = Math.min(1, U.fade.value + dt / (xr ? 1.4 : .6));
     U.deep.value = smooth(-head.z, 13, 14.1); endText.material.opacity = U.deep.value; endText.visible = U.deep.value > 0;
     rig.position.set(player.x, 0, player.z); rig.rotation.y = xr ? player.yaw : 0;
     if (!xr) { camera.position.set(0, H, 0); camera.rotation.set(player.pitch, player.yaw, 0); camera.fov = 62; }
