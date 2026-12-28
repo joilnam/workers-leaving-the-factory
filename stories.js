@@ -7,7 +7,7 @@ export const STORIES = [
   { x: 1.3, z: -9.8, t: '언제 찍었나', s: '이 필름은 1895년 5월 26일에 찍은 것으로 추정됩니다. 날짜를 적은 기록이 아니라 건물에 드리운 그림자를 분석해 알아냈습니다. 지금 남아 있는 "공장을 나서는 노동자들" 가운데 가장 오래된 필름입니다.', src: CAT },
   { x: -2.4, z: -9.6, t: '걸어 나오는 사람들', s: '뤼미에르 공장에서 일하던 노동자들입니다. 화면에는 여성이 특히 많습니다. 이 공장은 사진을 찍는 유리판인 건판을 만들었고, "파란 딱지"라는 이름의 제품으로 유명해졌습니다. 한 사람 한 사람의 이름은 확인하지 못했습니다.', src: ['프랑스 문화부 문화유산 자료', 'https://pop.culture.gouv.fr/notice/merimee/IA69000030'] },
   { x: 3.9, z: -7.0, t: '왜 하필 이곳을 찍었나', s: '형제가 이유를 직접 남긴 기록은 찾지 못했습니다. 분명한 것은 이곳이 그들 자신의 공장이었고, 첫 필름을 사진 기술을 다루는 강연 자리에서 보여 주었다는 점입니다. 새 기계를 시험하면서 자기 회사도 함께 소개하려 했다는 짐작은 가능하지만, 어디까지나 추정입니다.', src: ['아르테팍트 학술지 논문', 'https://journals.openedition.org/artefact/14165'] },
-  { x: 0, z: -1.5, t: '이 장면을 찍은 기계', s: '시네마토그래프입니다. 손으로 손잡이를 돌려 찍었습니다. 필름 한 통은 약 17미터로 1분이 채 되지 않습니다. 그래서 이 영화도 약 40초 만에 끝납니다. 카메라는 한자리에 서 있고 사람들이 화면 밖으로 걸어 나갑니다.', src: ['맥길 대학교 자료', 'https://lecerveau.mcgill.ca/flash/capsules/articles_pdf/premiere_seance.pdf'] },
+  { x: 0, z: -1.5, at: [0, .1], t: '카메라는 아마 이쯤에', s: '화면의 원근으로 어림하면 카메라는 아마 이쯤에 있었을 것입니다. 정확한 자리를 적은 기록은 찾지 못했습니다. 시네마토그래프라는 기계로, 손잡이를 손으로 돌려 찍었습니다. 필름 한 통은 약 17미터라 1분이 채 되지 않습니다. 촬영자는 동생 루이로 알려져 있습니다. 두 사람은 뤼미에르 형제를 상상해 세운 모형입니다.', src: ['맥길 대학교 자료', 'https://lecerveau.mcgill.ca/flash/capsules/articles_pdf/premiere_seance.pdf'] },
   { x: -9, z: -7.0, t: '처음 보여 준 날', s: '1895년 3월 22일, 형제는 파리의 국민산업장려협회에서 공장을 나서는 노동자들을 처음 상영했습니다. 돈을 받는 공개 상영이 아니라 회원들을 위한 자리였습니다. 그날 튼 것은 3월에 찍은 더 이른 필름이고, 지금 보시는 것은 그 뒤에 다시 찍은 필름입니다.', src: ['뤼미에르 카탈로그 문답', 'https://catalogue-lumiere.com/faq-movies/'] },
   { x: 9.5, z: -7.0, t: '영화관의 시작', s: '1895년 12월 28일, 파리 그랑 카페 지하에서 1프랑을 받고 짧은 영화 열 편을 상영했습니다. 그중 하나가 "공장을 나서는 노동자들"입니다. 첫날 관객은 35명 안팎이었다고 전합니다. 이날을 흔히 영화의 탄생일로 부릅니다.', src: ['에로도트', 'https://www.herodote.net/28_decembre_1895-evenement-18951228.php'] },
   { x: -3.5, z: 3.6, t: '같은 장면을 여러 번', s: '이 영화는 한 편이 아닙니다. 카탈로그는 1895년부터 다시 찍은 네 가지 판을 구분합니다. 이 판에서는 끝에 말 두 마리가 끄는 마차가 나오고, 이듬해 3월 판에는 검은 말이 끄는 수레가 나옵니다. 적어도 다시 찍을 때만큼은 우연히 담긴 일상이 아니라 준비된 촬영이었던 셈입니다.', src: SER },
@@ -31,8 +31,8 @@ export function makeStories({ $, fade }) {
       x.fillStyle = done ? '#ddd' : '#111'; x.textBaseline = 'middle'; x.textAlign = 'center'; x.fillText(text, w / 2, 42);
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return [t, w / 104];
     };
-    const [t, r] = draw(false), m = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false })); m.center.set(.5, 0); m.position.set(s.x, 2.15, s.z); m.renderOrder = 7;
-    const l = new THREE.Line(stem, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, fog: false })); l.position.set(s.x, 0, s.z); l.scale.y = 2.15; l.renderOrder = 2; group.add(m, l);
+    const [t, r] = draw(false), m = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false })); m.center.set(.5, 0); m.position.set(s.at ? s.at[0] : s.x, 2.15, s.at ? s.at[1] : s.z); m.renderOrder = 7;
+    const l = new THREE.Line(stem, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, fog: false })); l.position.set(s.x, 0, s.z); l.scale.y = 2.15; l.renderOrder = 2; if (s.at) l.scale.y = .001; group.add(m, l);
     return { m, l, r, done: false, mark() { const [n, q] = draw(true); m.material.map.dispose(); m.material.map = n; this.r = q; this.done = true; } };
   });
   function guide(head, yaw, xr) {
