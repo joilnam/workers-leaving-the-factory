@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { makeCinematographe } from './camera.js';
-import { buildStreet } from './street.js?v=9';
-import { makeStories } from './stories.js?v=9';
-import { makeWalkers } from './walkers.js?v=9';
+import { buildStreet } from './street.js?v=10';
+import { makeStories } from './stories.js?v=10';
+import { makeWalkers } from './walkers.js?v=10';
 
 const $ = id => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp, smooth = THREE.MathUtils.smoothstep;
@@ -20,7 +20,7 @@ const scene = new THREE.Scene(), room = new THREE.Group(), world = new THREE.Gro
 
 /* ---------- 필름: 위쪽은 원본 화면, 아래쪽은 거리와 윤곽 ---------- */
 const video = document.createElement('video');
-Object.assign(video, { src: './assets/film.mp4?v=9', muted: true, loop: true, playsInline: true, preload: 'auto' });
+Object.assign(video, { src: './assets/film.mp4?v=10', muted: true, loop: true, playsInline: true, preload: 'auto' });
 const film = new THREE.VideoTexture(video); film.colorSpace = THREE.NoColorSpace; film.generateMipmaps = false; film.minFilter = film.magFilter = THREE.LinearFilter;
 const ready = () => { $('enter').disabled = false; $('enter').textContent = '영화 속으로 들어가기'; };
 video.addEventListener('canplay', ready, { once: true });
@@ -28,9 +28,9 @@ video.addEventListener('error', () => { $('credit').textContent = '필름을 불
 const play = () => video.play().catch(() => {}); play(); addEventListener('pointerdown', play);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) play(); });
 
-const U = { film: { value: film }, fade: { value: 0 }, flick: { value: 1 }, deep: { value: 0 }, show: { value: 1 } };
+const U = { film: { value: film }, fade: { value: 0 }, flick: { value: 1 }, deep: { value: 0 }, show: { value: 1 }, me: { value: new THREE.Vector3() } };
 const loader = new THREE.TextureLoader();
-const img = n => { const t = loader.load('./assets/' + n + '?v=9'); t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; return t; };
+const img = n => { const t = loader.load('./assets/' + n + '?v=10'); t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; return t; };
 
 const street = buildStreet({ WALL, GATE, GATE_TOP, img, flick: U.flick, fade: U.fade }); world.add(street.group); scene.fog = street.fog;
 {
@@ -64,40 +64,48 @@ const people = new THREE.Group(); world.add(people);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(corner, 3)); g.setAttribute('cell', new THREE.BufferAttribute(cell, 2)); g.setIndex(new THREE.BufferAttribute(idx, 1));
   // 한 칸에 앞사람과 뒷사람이 함께 있으면 두 장으로 나눠 그리고, 경계는 픽셀에서 가른다
-  const vert = shadow => `uniform sampler2D film,range;attribute vec2 cell;varying vec2 vI;varying vec3 vP;varying vec2 vCut;
+  const TURN = 2, turn = { value: new THREE.DataTexture(new Uint8Array(24 * 4), 24, 1) }, at = { value: 0 }; let rows = 1; turn.value.needsUpdate = true;
+  fetch('./assets/turn.bin?v=10').then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(b => { rows = b.byteLength / 96; const t = new THREE.DataTexture(new Uint8Array(b), 24, rows); t.needsUpdate = true; turn.value = t; }).catch(() => {});
+  const vert = shadow => `uniform sampler2D film,range;uniform vec3 eye;attribute vec2 cell;varying vec2 vI;varying vec3 vP;varying vec2 vCut;
     float Z(float c){return 15.2-(c*255.-10.)/235.*8.6;}
     vec2 at(vec2 c){ vec2 h=clamp(c*3.+.5,vec2(.5),vec2(479.5,359.5)); return vec2(Z(texture2D(film,vec2(h.x/960.,1.-(720.+h.y)/1080.)).r),0.); }
     void main(){
-      vec2 r=texture2D(range,(cell+.5)/vec2(160.,120.)).rg; if(r.g==0.){gl_Position=vec4(2.,2.,2.,1.);return;}
+      vec4 r=texture2D(range,(cell+.5)/vec2(160.,120.)); float who=r.b; if(r.g==0.){gl_Position=vec4(2.,2.,2.,1.);return;}
       float me=at(cell+position.xy).x,lo=Z(r.g),hi=Z(r.r);
       bool two=hi-lo>.13; float mid=(lo+hi)*.5,z=me; vCut=vec2(0.);
-      if(position.z>.5){ if(!two){gl_Position=vec4(2.,2.,2.,1.);return;} vCut=vec2(-1.,mid); z=z>hi-.07?z:hi; }
+      if(position.z>.5){ if(!two){gl_Position=vec4(2.,2.,2.,1.);return;} vCut=vec2(-1.,mid); z=z>hi-.07?z:hi; who=r.a; }
       else if(two){ vCut=vec2(1.,mid); z=z<lo+.07?z:lo; } else z=clamp(z,lo-.05,hi+.05);
       vec2 i=(cell+position.xy)*6.+1.;
       if(i.x<452.)z=min(z,${(WALL - .08).toFixed(2)});
       vec3 p=vec3((i.x-${CX}.)/${F}.*z,${H}-(i.y-${YH}.)/${F}.*z,-z); p.y=max(p.y,.02);
+      if(who>0.){ // 몸의 중심을 축으로 관람자 쪽으로 돌아선다. 원래 카메라 자리에서 보면 필름 그대로다
+        float X=(cell.x*6.+4.+(who*255.-128.)*${TURN}.-${CX}.)/${F}.*z,dx=p.x-X; vec2 e=vec2(eye.x-X,eye.z+z); float a=atan(e.x,abs(e.y))*(e.y<0.?-1.:1.)-atan(-X,z);
+        a=clamp(a,-1.1,1.1)*smoothstep(.5,1.6,length(e)); p.x=X+dx*cos(a); p.z-=dx*sin(a); if(i.x<452.)p.z=max(p.z,-${(WALL - .08).toFixed(2)});
+      }
       vI=i;vP=p;${shadow ? 'if(hi>12.2){gl_Position=vec4(2.,2.,2.,1.);return;} p=vec3(p.x+p.y*.55,.03,p.z-p.y*.62);' : ''}
       gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
     }`;
   const cut = `uniform sampler2D film;uniform float show;varying vec2 vI;varying vec3 vP;varying vec2 vCut;
-    float R(vec2 i){return fract(sin(dot(i,vec2(12.9898,78.233)))*43758.5453);}
     float cut(){ vec2 h=clamp(vI*.5,vec2(1.),vec2(478.5,358.5)); float y=1.-(720.+h.y)/1080.;
       float m=texture2D(film,vec2((480.+h.x)/960.,y)).r; if(m<.4)discard;
       if(vCut.x!=0.){float z=15.2-(texture2D(film,vec2(h.x/960.,y)).r*255.-10.)/235.*8.6; if((z-vCut.y)*vCut.x>0.)discard;}
       return smoothstep(.4,.68,m)*min(smoothstep(10.,40.,vI.x),1.-smoothstep(902.,936.,vI.x))*show; }`; // 필름 가장자리에서는 서서히 나타난다
   // 칸마다 가장 가까운 거리와 먼 거리를 프레임당 한 번만 구해 둔다
   const target = new THREE.WebGLRenderTarget(nx, ny, { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-  const pre = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { film: U.film }, depthTest: false, depthWrite: false, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}',
-    fragmentShader: `uniform sampler2D film;void main(){vec2 c=floor(gl_FragCoord.xy);float a=1.,b=0.;
+  const pre = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { film: U.film, turn, at }, blending: THREE.NoBlending, depthTest: false, depthWrite: false, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader: `uniform sampler2D film,turn;uniform float at;
+      float who(float d,float x){ if(d<=0.)return 0.; float z=d*255.,best=9.,o=0.; for(int k=0;k<24;k++){vec4 q=texture2D(turn,vec2((float(k)+.5)/24.,at))*255.; if(q.b<.5)break;
+        float cx=(q.r*256.+q.g)/32.,w=q.b*2.+6.,e=abs(x-cx),s=abs(z-1.5-q.a)/8.+e/w*.3; if(e<w&&s<best){best=s;o=cx;}} return best<1.2?clamp((o-x)/${TURN}.+128.,1.,255.)/255.:0.; }
+      void main(){vec2 c=floor(gl_FragCoord.xy);float a=1.,b=0.;
       for(int k=0;k<9;k++){vec2 h=clamp((c+vec2(float(k%3),float(k/3))*.5)*3.+.5,vec2(.5),vec2(479.5,359.5));float y=1.-(720.+h.y)/1080.;
         if(texture2D(film,vec2((h.x+480.)/960.,y)).r>.2){float d=max(texture2D(film,vec2(h.x/960.,y)).r,.004);a=min(a,d);b=max(b,d);}}
-      gl_FragColor=b>0.?vec4(a,b,0.,1.):vec4(0.,0.,0.,1.);}` }));
+      float x=c.x*6.+4.; gl_FragColor=b>0.?vec4(a,b,who(b,x),who(a,x)):vec4(0.);}` }));
   const preScene = new THREE.Scene(), preCam = new THREE.Camera(); pre.frustumCulled = false; preScene.add(pre);
-  people.userData.prepare = () => { const x = renderer.xr.enabled, t = renderer.getRenderTarget(); renderer.xr.enabled = false; renderer.setRenderTarget(target); renderer.render(preScene, preCam); renderer.setRenderTarget(t); renderer.xr.enabled = x; };
-  const uni = { range: { value: target.texture }, film: U.film, fade: U.fade, flick: U.flick, show: U.show };
+  people.userData.prepare = () => { U.me.value.copy(head); at.value = (Math.min(rows - 1, Math.floor(video.currentTime * 36 + .01)) + .5) / rows; const x = renderer.xr.enabled, t = renderer.getRenderTarget(); renderer.xr.enabled = false; renderer.setRenderTarget(target); renderer.render(preScene, preCam); renderer.setRenderTarget(t); renderer.xr.enabled = x; };
+  const uni = { eye: U.me, range: { value: target.texture }, film: U.film, fade: U.fade, flick: U.flick, show: U.show };
   const body = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, uniforms: uni, vertexShader: vert(false), fragmentShader: `${cut}uniform float fade,flick;
     vec3 T(vec2 i){return texture2D(film,vec2(i.x/960.,1.-clamp(i.y,2.,716.)/1080.)).rgb;}
-    void main(){ float al=cut(); vec3 v=cameraPosition-vP; if(R(gl_FragCoord.xy)>smoothstep(.5,1.4,length(v))||al<.02)discard;
+    void main(){ float al=cut(); vec3 v=cameraPosition-vP; if(fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>smoothstep(.8,1.7,length(v))||al<.02)discard;
       vec3 col=T(vI);
       // 뒤에서 보면 옷은 그대로 두고, 얼굴 높이는 머리카락 색으로 뭉갠다
       float back=1.-smoothstep(-.2,.15,dot(normalize(v.xz),normalize(-vP.xz)));
@@ -251,7 +259,7 @@ const ease = k => k * k * (3 - 2 * k), rad = Math.PI / 360;
 const stories = makeStories({ $, fade: U.fade }); world.add(stories.group);
 $('tale').onclick = () => { const on = stories.toggle(); $('tale').textContent = on ? '이야기 끄기' : '이야기 켜기'; $('tale').setAttribute('aria-pressed', on); };
 let clock = 0, before = 0, laps = 0, walkers = null;
-makeWalkers({ url: n => './assets/' + n + '?v=9', U }).then(w => { walkers = w; world.add(w.group); });
+makeWalkers({ url: n => './assets/' + n + '?v=10', U }).then(w => { walkers = w; world.add(w.group); });
 let last = 0, tick = 0, slow = 0, seen = 0;
 renderer.setAnimationLoop(now => {
   const dt = Math.min(.05, (now - last) / 1000 || 0), xr = renderer.xr.isPresenting;
@@ -270,7 +278,7 @@ renderer.setAnimationLoop(now => {
     const d = video.duration || 36.5, t = video.currentTime; if (!video.paused) clock = (clock + dt) % d;
     let e = t - clock; if (e > d / 2) e -= d; if (e < -d / 2) e += d; clock = (clock + (Math.abs(e) > .4 ? e : e * Math.min(1, dt * 3)) + d) % d;
     if (clock < before - d / 2) laps++; else if (clock > before + d / 2) laps = Math.max(0, laps - 1); before = clock;
-    walkers?.set(clock + laps * d); U.show.value = smooth(t, 0, .7) * (1 - smooth(t, d - .8, d - .05));
+    walkers?.set(clock + laps * d, head); U.show.value = smooth(t, 0, .7) * (1 - smooth(t, d - .8, d - .05));
   }
   if (mode === 'world') {
     control(dt); stories.update(now, head, xr ? Math.atan2(-tmp.x, -tmp.z) : player.yaw, xr); U.fade.value = Math.min(1, U.fade.value + dt / (xr ? 1.4 : .6));

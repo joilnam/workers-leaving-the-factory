@@ -5,7 +5,7 @@ const W = 36, HH = 18, CW = 112 / 102, CH = 216 / 102, FOOT = 6 / 102, FAR = 62;
 export async function makeWalkers({ url, U }) {
   const d = await (await fetch(url('walk.json'))).json(), group = new THREE.Group(), loader = new THREE.TextureLoader();
   let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  const clock = { value: 0 }, inst = Array.from({ length: d.pages }, () => []), per = W * HH;
+  const me = { value: new THREE.Vector3(0, 0, 99) }, clock = { value: 0 }, inst = Array.from({ length: d.pages }, () => []), per = W * HH;
   const push = (w, a, b, c, m) => inst[w[0] / per | 0].push({ a, b, c, m: [w[0] % per, w[1], ...m] });
   for (const w of d.w) for (let lap = 0; lap * d.T < FAR / Math.abs(w[5]) + 2; lap++) // 나이 = 시각 - 나간 때 + 바퀴
     push(w, [w[3], w[4], w[5], w[6]], [w[2], lap, w[8], d.T], null, [1, w[9] || 1]);
@@ -15,11 +15,14 @@ export async function makeWalkers({ url, U }) {
     const w = good[i % good.length], flip = i % 2 ? 1 : -1, lane = i % 5 === 4 ? -1.2 - rnd() * 1.6 : 3.5 + rnd() * 2, v = Math.abs(w[5]) * (.8 + rnd() * .2);
     push(w, [(i / 40) * 110 + rnd() * 2, -lane, v * Math.sign(w[5]) * (lane > 0 ? -1 : 1) * flip, 0], [rnd() * 9, 0, -1, d.T], null, [flip, lane > 0 ? -1 : 1]);
   }
-  const head = `attribute vec4 iA,iB,iM;uniform float t;varying vec2 vU;varying vec3 vP;varying vec4 vC;varying vec2 vA;
+  const head = `attribute vec4 iA,iB,iM;uniform float t;uniform vec3 me;varying vec2 vU;varying vec3 vP;varying vec4 vC;varying vec2 vA;
     void main(){
       float age=mod(t-iB.x,iB.w)+iB.y*iB.w; vec3 p; float vis=1.;
       if(iB.z>-.5){ p=vec3(iA.x+iA.z*age,0.,-mix(iA.y,iA.w,1.-exp(-age))); }
       else { age=t+iB.x; p=vec3(mod(iA.x+iA.z*age,110.)-55.,0.,-iA.y); }
+      // 관람자와 부딪칠 것 같으면 옆으로 비켜 걷는다. 벽 쪽에 자리가 없으면 길 쪽으로
+      float dz=p.z-me.z,room=(1.-smoothstep(.7,2.6,abs(p.x-me.x)))*(iB.z>-.5?smoothstep(0.,1.2,age):1.),sd=dz<0.&&me.z-1.15>-11.8?-1.:1.;
+      if(p.z>-12.)p.z=mix(p.z,me.z+sd*max(dz*sd,1.15),room);
       vis=1.-smoothstep(48.,56.,abs(p.x));
       if(vis<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
       vec2 q=vec2(position.x*${CW.toFixed(4)},position.y*${CH.toFixed(4)}-${FOOT.toFixed(4)});
@@ -40,10 +43,10 @@ export async function makeWalkers({ url, U }) {
     if (!list.length) return;
     const g = new THREE.InstancedBufferGeometry(); g.index = quad.index; g.setAttribute('position', quad.attributes.position); g.instanceCount = list.length;
     for (const [k, f] of [['iA', 'a'], ['iB', 'b'], ['iM', 'm']]) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap(o => o[f])), 4));
-    const uniforms = { map: { value: img(`walk${p}.webp`) }, mask: { value: img(`walkm${p}.webp`) }, t: clock, fade: U.fade, flick: U.flick };
+    const uniforms = { map: { value: img(`walk${p}.webp`) }, mask: { value: img(`walkm${p}.webp`) }, t: clock, me, fade: U.fade, flick: U.flick };
     const body = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, transparent: true, side: THREE.DoubleSide,
       vertexShader: head.replace('EYE', 'cameraPosition').replace('SHADOW', '').replace('GL', 'gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);'),
-      fragmentShader: `${frag}void main(){ float m=M(vU); if(m<.42)discard; float al=smoothstep(.42,.66,m)*vA.x; if(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)>smoothstep(.5,1.4,length(cameraPosition-vP))||al<.02)discard;
+      fragmentShader: `${frag}void main(){ float m=M(vU); if(m<.5)discard; float al=smoothstep(.4,.62,m)*vA.x; if(fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>smoothstep(.4,.9,length(cameraPosition-vP))||al<.02)discard;
         vec3 c=C(vU); if(vA.y>.5){vec3 s=vec3(0.);for(int k=0;k<8;k++){float a=float(k)*2.4,q=.02+float(k)*.007;s+=C(vU+vec2(cos(a)*1.6,sin(a))*q);}c=mix(c*.86,s*.125*.42,smoothstep(1.24,1.38,vP.y));} // 뒷모습에는 얼굴이 비치지 않게
         c=mix(c,vec3(.9),smoothstep(26.,105.,length(cameraPosition-vP))); gl_FragColor=vec4(c*fade*flick,al); }` }));
     const shade = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.MultiplyBlending, premultipliedAlpha: true,
@@ -51,5 +54,5 @@ export async function makeWalkers({ url, U }) {
       fragmentShader: `${frag}void main(){ gl_FragColor=vec4(vec3(1.-.5*smoothstep(.35,.7,M(vU))*vA.x),1.); }` }));
     shade.renderOrder = 2; body.renderOrder = 3; body.frustumCulled = shade.frustumCulled = false; group.add(shade, body);
   });
-  return { group, count: inst.reduce((a, l) => a + l.length, 0), set(t) { clock.value = t; } };
+  return { group, count: inst.reduce((a, l) => a + l.length, 0), set(t, head) { clock.value = t; me.value.copy(head); } };
 }
