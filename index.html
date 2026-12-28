@@ -31,6 +31,9 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 #pad button.on{background:#eee;color:#111}
 #pad svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;pointer-events:none}
 #story{position:fixed;left:calc(16px + env(safe-area-inset-left));top:calc(76px + env(safe-area-inset-top));width:min(380px,calc(100vw - 32px));max-height:calc(100dvh - 300px);overflow:auto;padding:18px 20px;background:rgba(8,8,8,.86);color:#eee}
+#next{position:fixed;left:calc(16px + env(safe-area-inset-left));top:calc(76px + env(safe-area-inset-top));display:flex;align-items:center;gap:10px;padding:10px 14px;background:rgba(8,8,8,.8);color:#fff;font-size:15px;pointer-events:none}
+#next[hidden]{display:none}
+#next svg{width:20px;height:20px;fill:#fff;flex:none}
 #story h2{font-family:"Nanum Myeongjo",AppleMyungjo,Batang,serif;font-weight:400;font-size:21px;margin:4px 44px 10px 0}
 #story p{color:#ddd;font-size:15px;line-height:1.7}
 #st-n{color:#aaa;font-size:13px}
@@ -47,6 +50,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 <div id="vig"></div><div id="fade"></div>
 <div id="stick" hidden><i></i></div>
 <div id="top"><button id="snd" aria-pressed="false" hidden>소리 끄기</button><button id="tale" aria-pressed="true" hidden>이야기 끄기</button><button id="back" hidden>스크린으로</button></div>
+<div id="next" hidden><svg id="next-a" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l7 18-7-4-7 4z"/></svg><span id="next-t"></span></div>
 <section id="story" aria-live="polite" hidden><span id="st-n"></span><button id="st-x" aria-label="이야기 닫기"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button><h2 id="st-t"></h2><p id="st-s"></p><a id="st-a" target="_blank" rel="noopener"></a></section>
 <div id="pad" role="group" aria-label="이동" hidden>
   <button data-k="KeyW" aria-label="앞으로"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button>
@@ -60,6 +64,6 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
   <div class="row"><button class="main" id="enter" disabled>필름을 불러오는 중</button><button id="vr" hidden>VR로 보기</button></div>
 </div>
 <div class="ui" id="play" hidden><p id="hint"></p></div>
-<script type="module" src="./main.js?v=10"></script>
+<script type="module" src="./main.js?v=11"></script>
 </body>
 </html>

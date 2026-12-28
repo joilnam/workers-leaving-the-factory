@@ -22,6 +22,29 @@ export function makeStories({ $, fade }) {
     const y = s.z < -7.7 && Math.abs(s.x - 1.3) > 1.6 || s.z > 2.8 ? .13 : -.045; g.add(new THREE.Mesh(ringG, m), new THREE.Mesh(dotG, m));
     g.children.forEach(o => { o.rotation.x = -Math.PI / 2; o.renderOrder = 2; }); g.position.set(s.x, y, s.z); g.userData.m = m; group.add(g); return g;
   });
+  // 멀리서도 목적지가 보이도록 원 위에 제목 표지를 세운다
+  const font0 = '"Apple SD Gothic Neo","Noto Sans KR",sans-serif', stem = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 1, 0)]);
+  const signs = STORIES.map((s, i) => {
+    const draw = done => {
+      const c = document.createElement('canvas'), x = c.getContext('2d'), f = `600 44px ${font0}`, text = (done ? '✓ ' : '') + s.t; x.font = f; const w = Math.ceil(x.measureText(text).width) + 56; c.width = w; c.height = 104; x.font = f;
+      x.fillStyle = done ? 'rgba(20,20,20,.8)' : '#fff'; x.fillRect(0, 0, w, 80); x.beginPath(); x.moveTo(w / 2 - 16, 80); x.lineTo(w / 2 + 16, 80); x.lineTo(w / 2, 102); x.fill();
+      x.fillStyle = done ? '#ddd' : '#111'; x.textBaseline = 'middle'; x.textAlign = 'center'; x.fillText(text, w / 2, 42);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return [t, w / 104];
+    };
+    const [t, r] = draw(false), m = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false })); m.center.set(.5, 0); m.position.set(s.x, 2.15, s.z); m.renderOrder = 7;
+    const l = new THREE.Line(stem, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, fog: false })); l.position.set(s.x, 0, s.z); l.scale.y = 2.15; l.renderOrder = 2; group.add(m, l);
+    return { m, l, r, done: false, mark() { const [n, q] = draw(true); m.material.map.dispose(); m.material.map = n; this.r = q; this.done = true; } };
+  });
+  function guide(head, yaw, xr) {
+    let next = -1, nd = 1e9;
+    signs.forEach((g, i) => {
+      const s = STORIES[i], d = Math.hypot(s.x - head.x, s.z - head.z), h = .1 + .034 * d, a = i === on ? 0 : Math.min(1, Math.max(0, (d - .5) / .6)) * fade.value;
+      if (seen.has(i) && !g.done) g.mark(); if (!seen.has(i) && d < nd) { nd = d; next = i; }
+      g.m.scale.set(h * g.r, h, 1); g.m.material.opacity = a * (g.done ? .55 : 1); g.l.material.opacity = a * (g.done ? .2 : .7); g.m.visible = a > .01;
+    });
+    const el = $('next'), show = enabled && on < 0 && next >= 0 && !xr; if (el.hidden === show) el.hidden = !show;
+    if (show) { const s = STORIES[next], text = `다음 이야기 · ${s.t} · ${Math.max(1, Math.round(nd))}m`; if ($('next-t').textContent !== text) $('next-t').textContent = text; $('next-a').style.transform = `rotate(${(Math.atan2(s.x - head.x, head.z - s.z) + yaw).toFixed(2)}rad)`; }
+  }
   function panel3d(s) { // VR에서는 거리에 글판을 세운다
     const c = document.createElement('canvas'); c.width = 1024; c.height = 640; const x = c.getContext('2d'), font = '"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
     x.fillStyle = 'rgba(8,8,8,.88)'; x.fillRect(0, 0, 1024, 640); x.fillStyle = '#fff'; x.font = `600 52px ${font}`; x.fillText(s.t, 56, 96); x.font = `36px ${font}`; x.fillStyle = '#e6e6e6';
@@ -42,7 +65,7 @@ export function makeStories({ $, fade }) {
     if (xr) { board = panel3d(s); board.renderOrder = 9; const a = yaw + .3; board.position.set(head.x - Math.sin(a) * 1.7, head.y - .05, head.z - Math.cos(a) * 1.7); board.lookAt(head.x, head.y, head.z); group.add(board); }
   }
   let shut = -1; $('st-x').onclick = () => { shut = on; close(); };
-  return { group, seen, close, voice(v) { loud = v; if (!v) hush(); else if (on >= 0) say(STORIES[on]); }, get on() { return on; }, toggle() { enabled = !enabled; group.visible = enabled; if (!enabled) close(); return enabled; },
+  return { group, seen, close, voice(v) { loud = v; if (!v) hush(); else if (on >= 0) say(STORIES[on]); }, get on() { return on; }, toggle() { enabled = !enabled; group.visible = enabled; if (!enabled) { close(); $('next').hidden = true; } return enabled; },
     update(now, head, yaw, xr) {
       const p = .55 + .3 * Math.sin(now / 420); rings.forEach((g, i) => { g.userData.m.opacity = (seen.has(i) ? .28 : p) * fade.value; });
       if (!enabled) return;
@@ -50,5 +73,6 @@ export function makeStories({ $, fade }) {
       if (best !== shut && best >= 0) shut = -1;
       if (best >= 0 && best !== on && best !== shut) open(best, head, yaw, xr);
       else if (on >= 0 && best < 0 && now - since > 4000 && Math.hypot(STORIES[on].x - head.x, STORIES[on].z - head.z) > 2.6) close(true);
+      guide(head, yaw, xr);
     } };
 }
