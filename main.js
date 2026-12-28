@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { makeCinematographe } from './camera.js';
+import { buildStreet } from './street.js?v=3';
 
 const $ = id => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp, smooth = THREE.MathUtils.smoothstep;
@@ -9,14 +10,15 @@ const GATE = [-.157, 2.79], GATE_TOP = 3.42;
 const FILM_FOV = 2 * Math.atan(360 / F) * 180 / Math.PI;
 
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+let dpr = Math.min(devicePixelRatio, 1.75); renderer.setPixelRatio(dpr);
+renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
 renderer.setClearColor(0x000000, 0);
-renderer.xr.enabled = true;
+renderer.xr.enabled = true; renderer.xr.setFramebufferScaleFactor(.9);
 const scene = new THREE.Scene(), room = new THREE.Group(), world = new THREE.Group(); scene.add(room, world); world.visible = false;
 
 /* ---------- 필름: 위쪽은 원본 화면, 아래쪽은 거리와 윤곽 ---------- */
 const video = document.createElement('video');
-Object.assign(video, { src: './assets/film.mp4', muted: true, loop: true, playsInline: true, preload: 'auto' });
+Object.assign(video, { src: './assets/film.mp4?v=3', muted: true, loop: true, playsInline: true, preload: 'auto' });
 const film = new THREE.VideoTexture(video); film.colorSpace = THREE.NoColorSpace; film.generateMipmaps = false; film.minFilter = film.magFilter = THREE.LinearFilter;
 const ready = () => { $('enter').disabled = false; $('enter').textContent = '안으로 들어가기'; };
 video.addEventListener('canplay', ready, { once: true });
@@ -26,88 +28,75 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) play
 
 const U = { film: { value: film }, fade: { value: 0 }, flick: { value: 1 }, deep: { value: 0 } };
 const loader = new THREE.TextureLoader();
-const img = n => { const t = loader.load('./assets/' + n); t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; return t; };
+const img = n => { const t = loader.load('./assets/' + n + '?v=3'); t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; return t; };
 
-// 필름이 본 시야 밖으로 갈수록 어두워진다
-const LIGHT = `
-float seen(vec3 p){
-  float d=-p.z; vec2 o=max(vec2(0.),abs(p.xy-vec2(0.,1.5))-max(d,0.)*vec2(.232,.17));
-  return exp(-length(o)/1.9)*smoothstep(.5,3.5,d);
-}`;
-const surface = (map, extra = '', more = {}) => new THREE.ShaderMaterial({
-  uniforms: { map: { value: map }, fade: U.fade, flick: U.flick, deep: U.deep, ...more },
-  vertexShader: 'varying vec2 vUv;varying vec3 vP;void main(){vUv=uv;vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
-  fragmentShader: `uniform sampler2D map;uniform float fade,flick,deep;varying vec2 vUv;varying vec3 vP;${LIGHT}
-  void main(){vec3 c=texture2D(map,vUv).rgb;float l=seen(vP);${extra} gl_FragColor=vec4(c*l*fade*flick,1.);}`,
-});
+const street = buildStreet({ WALL, GATE, GATE_TOP, img, flick: U.flick, fade: U.fade }); world.add(street.group); scene.fog = street.fog;
 {
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(18, 6), surface(img('wall.jpg'), `if(vP.x>${GATE[0]}&&vP.x<${GATE[1]}&&vP.y<${GATE_TOP})discard;`));
-  wall.position.set(0, 3, -WALL); wall.material.side = THREE.DoubleSide; world.add(wall);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(18, 18.5), surface(img('ground.jpg'), 'if(vP.z<-12.3)l*=1.-deep;'));
-  ground.rotation.x = -Math.PI / 2; ground.position.set(0, 0, -(15.5 - 3) / 2); world.add(ground);
-  // 문 안쪽 지붕과 벽
-  const w = 510 / F * HALL, h = 580 / F * HALL;
-  const hall = new THREE.Mesh(new THREE.PlaneGeometry(w * 3, h * 3), surface((t => { t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; return t; })(img('hall.jpg')), 'vec2 e=max(vec2(0.),abs(vUv-.5)-.5);l=exp(-length(e)*26.)*(1.-deep);if(deep>.99)discard;'));
+  const plain = (map, body, o = {}) => new THREE.ShaderMaterial({ uniforms: { map: { value: map }, fade: U.fade, flick: U.flick, deep: U.deep }, vertexShader: 'varying vec2 vUv;varying vec3 vP;void main(){vUv=uv;vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
+    fragmentShader: `uniform sampler2D map;uniform float fade,flick,deep;varying vec2 vUv;varying vec3 vP;void main(){vec4 t=texture2D(map,vUv);float l=1.,a=1.;${body} gl_FragColor=vec4(t.rgb*l*fade*flick,a);}`, ...o });
+  // 필름에 찍힌 땅을 거리의 돌길 위에 겹친다
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(18, 18.5), plain(img('ground.webp'), 'a=t.a;if(vP.z<-12.3){a=step(vP.x,2.79)*step(-.157,vP.x);l*=1.-deep;}', { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
+  ground.rotation.x = -Math.PI / 2; ground.position.set(0, 0, -(15.5 - 3) / 2); ground.renderOrder = 1; world.add(ground);
+  const w = 510 / F * HALL, h = 580 / F * HALL, t = img('hall.jpg'); t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping;
+  const hall = new THREE.Mesh(new THREE.PlaneGeometry(w * 3, h * 3), plain(t, 'vec2 e=max(vec2(0.),abs(vUv-.5)-.5);l=exp(-length(e)*26.)*(1.-deep);if(deep>.99||vP.x<-8.||vP.x>8.||vP.y>5.5)discard;'));
   const uv = hall.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 3 - 1, uv.getY(i) * 3 - 1);
   hall.position.set((440 - CX) / F * HALL + w / 2, H + YH / F * HALL - h / 2, -HALL); world.add(hall);
-  const night = new THREE.Mesh(new THREE.SphereGeometry(60, 16, 12), new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide })); world.add(night);
+  // 문 안쪽의 어둠. 앞면은 벽의 문이 대신한다
+  const b = new THREE.BoxGeometry(16, 5.3, 12); b.setIndex([...b.index.array].filter((_, i) => i < 24 || i >= 30));
+  const inner = new THREE.Mesh(b, new THREE.MeshBasicMaterial({ color: 0x040404, side: THREE.BackSide, fog: false })); inner.position.set(0, 2.62, -WALL - 6.02); world.add(inner);
 }
 
 /* ---------- 사람들: 필름의 픽셀을 거리만큼 밀어낸 표면 ---------- */
+const people = new THREE.Group(); world.add(people);
 {
-  const nx = 239, ny = 179, n = nx * ny, cell = new Float32Array(n * 8), corner = new Float32Array(n * 12), idx = new Uint32Array(n * 6);
-  for (let j = 0, q = 0; j < ny; j++) for (let i = 0; i < nx; i++, q++) {
-    [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([a, b], k) => { cell.set([i, j], q * 8 + k * 2); corner.set([a, b, 0], q * 12 + k * 3); });
+  const nx = 160, ny = 120, n = nx * ny, cell = new Float32Array(n * 16), corner = new Float32Array(n * 24), idx = new Uint32Array(n * 12);
+  for (let q = 0; q < n * 2; q++) { // 뒤쪽 층을 먼저 그리고 앞쪽 층을 그 위에
+    const c = q % n, L = q < n ? 1 : 0, i = c % nx, j = c / nx | 0;
+    for (let k = 0; k < 4; k++) { cell.set([i, j], q * 8 + k * 2); corner.set([k & 1, k >> 1, L], q * 12 + k * 3); }
     const o = q * 4; idx.set([o, o + 2, o + 1, o + 1, o + 2, o + 3], q * 6);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(corner, 3)); g.setAttribute('cell', new THREE.BufferAttribute(cell, 2)); g.setIndex(new THREE.BufferAttribute(idx, 1));
-  const m = new THREE.ShaderMaterial({
-    side: THREE.DoubleSide, uniforms: { film: U.film, fade: U.fade, flick: U.flick },
-    vertexShader: `uniform sampler2D film;attribute vec2 cell;varying vec2 vI;varying vec3 vP;
-    vec2 at(vec2 c){ // x: 거리, y: 사람인지
-      vec2 h=c*2.+.5; float y=1.-(720.+h.y)/1080.;
-      float d=texture2D(film,vec2(h.x/960.,y)).r*255., r=texture2D(film,vec2((h.x+480.)/960.,y)).r*255.;
-      return vec2(15.2-(d-10.)/235.*8.6, r);
-    }
+  // 한 칸에 앞사람과 뒷사람이 함께 있으면 두 장으로 나눠 그리고, 경계는 픽셀에서 가른다
+  const vert = shadow => `uniform sampler2D film;attribute vec2 cell;varying vec2 vI;varying vec3 vP;varying vec2 vCut;
+    vec2 at(vec2 c){ vec2 h=clamp(c*3.+.5,vec2(.5),vec2(479.5,359.5)); float y=1.-(720.+h.y)/1080.;
+      return vec2(15.2-(texture2D(film,vec2(h.x/960.,y)).r*255.-10.)/235.*8.6, texture2D(film,vec2((h.x+480.)/960.,y)).r); }
     void main(){
       vec2 a=at(cell),b=at(cell+vec2(1,0)),c=at(cell+vec2(0,1)),d=at(cell+vec2(1,1)),me=at(cell+position.xy);
-      float f=99.;
-      if(a.y>70.)f=min(f,a.x); if(b.y>70.)f=min(f,b.x); if(c.y>70.)f=min(f,c.x); if(d.y>70.)f=min(f,d.x);
-      if(f>50.){gl_Position=vec4(2.,2.,2.,1.);vI=vec2(0.);vP=vec3(0.);return;}
-      float z=abs(me.x-f)>.16?f:me.x;            // 앞사람과 뒷사람 사이가 고무처럼 늘어나지 않게
-      vec2 i=(cell+position.xy)*4.+1.;
+      if(max(max(a.y,b.y),max(c.y,d.y))<.12){gl_Position=vec4(2.,2.,2.,1.);return;}
+      float lo=99.,hi=0.;
+      if(a.y>.12){lo=min(lo,a.x);hi=max(hi,a.x);} if(b.y>.12){lo=min(lo,b.x);hi=max(hi,b.x);} if(c.y>.12){lo=min(lo,c.x);hi=max(hi,c.x);} if(d.y>.12){lo=min(lo,d.x);hi=max(hi,d.x);}
+      bool two=hi-lo>.13; float mid=(lo+hi)*.5,z=me.x; vCut=vec2(0.);
+      if(position.z>.5){ if(!two){gl_Position=vec4(2.,2.,2.,1.);return;} vCut=vec2(-1.,mid); z=z>hi-.07?z:hi; }
+      else if(two){ vCut=vec2(1.,mid); z=z<lo+.07?z:lo; } else z=clamp(z,lo-.05,hi+.05);
+      vec2 i=(cell+position.xy)*6.+1.;
       if(i.x<452.)z=min(z,${(WALL - .08).toFixed(2)});
-      vec3 p=vec3((i.x-${CX}.)/${F}.*z,${H}-(i.y-${YH}.)/${F}.*z,-z); p.y=max(p.y,.012);
-      vI=i;vP=p;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
-    }`,
-    fragmentShader: `uniform sampler2D film;uniform float fade,flick;varying vec2 vI;varying vec3 vP;
-    void main(){
-      float y=clamp(vI.y*.5,1.,358.),r=texture2D(film,vec2((480.+clamp(vI.x*.5,1.,478.))/960.,1.-(720.+y)/1080.)).r;
-      if(r<.45)discard;
-      vec3 v=cameraPosition-vP; float n=length(v);
-      if(n<.75&&fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)>(n-.3)/.45)discard;
-      // 필름이 보지 못한 뒷모습은 그림자로 남긴다
-      float c=dot(normalize(v.xz),normalize(-vP.xz)),s=mix(.025,1.,smoothstep(-.15,.4,c));
-      gl_FragColor=vec4(texture2D(film,vec2(vI.x/960.,1.-min(vI.y,718.)/1080.)).rgb*s*fade*flick,1.);
-    }`,
-  });
-  const people = new THREE.Mesh(g, m); people.frustumCulled = false; world.add(people);
+      vec3 p=vec3((i.x-${CX}.)/${F}.*z,${H}-(i.y-${YH}.)/${F}.*z,-z); p.y=max(p.y,.02);
+      vI=i;vP=p;${shadow ? 'if(hi>12.2){gl_Position=vec4(2.,2.,2.,1.);return;} p=vec3(p.x+p.y*.42,.022,p.z-p.y*.3);' : ''}
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+    }`;
+  const cut = `uniform sampler2D film;varying vec2 vI;varying vec3 vP;varying vec2 vCut;
+    float R(vec2 i){return fract(sin(dot(i,vec2(12.9898,78.233)))*43758.5453);}
+    float cut(){ vec2 h=clamp(vI*.5,vec2(1.),vec2(478.5,358.5)); float y=1.-(720.+h.y)/1080.;
+      float m=texture2D(film,vec2((480.+h.x)/960.,y)).r; if(m<.4)discard;
+      if(vCut.x!=0.){float z=15.2-(texture2D(film,vec2(h.x/960.,y)).r*255.-10.)/235.*8.6; if((z-vCut.y)*vCut.x>0.)discard;}
+      return smoothstep(.4,.68,m)*min(smoothstep(10.,40.,vI.x),1.-smoothstep(902.,936.,vI.x)); }`; // 필름 가장자리에서는 서서히 나타난다
+  const uni = { film: U.film, fade: U.fade, flick: U.flick };
+  const body = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, uniforms: uni, vertexShader: vert(false), fragmentShader: `${cut}uniform float fade,flick;
+    vec3 T(vec2 i){return texture2D(film,vec2(i.x/960.,1.-clamp(i.y,2.,716.)/1080.)).rgb;}
+    void main(){ float al=cut(); vec3 v=cameraPosition-vP; al*=smoothstep(.35,.9,length(v)); if(al<.02)discard;
+      vec3 col=T(vI);
+      // 뒤에서 보면 얼굴이 비치지 않도록 옷의 밝기만 남긴다
+      float back=1.-smoothstep(-.2,.15,dot(normalize(v.xz),normalize(-vP.xz)));
+      if(back>0.){vec3 s=vec3(0.);for(int k=0;k<10;k++){float a=float(k)*2.4,q=5.+float(k)*2.6;s+=T(vI+vec2(cos(a),sin(a)*1.5)*q);}col=mix(col,s*.1*.62,back);}
+      gl_FragColor=vec4(col*fade*flick,al); }` }));
+  const gs = new THREE.BufferGeometry(); gs.setAttribute('position', g.attributes.position); gs.setAttribute('cell', g.attributes.cell); gs.setIndex(g.index); gs.setDrawRange(n * 6, n * 6);
+  const shade = new THREE.Mesh(gs, new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.MultiplyBlending, premultipliedAlpha: true, uniforms: uni, vertexShader: vert(true), fragmentShader: `${cut}void main(){gl_FragColor=vec4(vec3(1.-.45*cut()),1.);}` }));
+  shade.renderOrder = 2; body.renderOrder = 3; body.frustumCulled = shade.frustumCulled = false; people.add(shade, body);
 }
 
 /* ---------- 돌아보면 있는 것: 촬영기와 빛 ---------- */
-const machine = makeCinematographe(new THREE.MeshBasicMaterial({ vertexColors: true })); machine.material.color.setScalar(.35); world.add(machine);
-const glow = (() => {
-  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
-  g.addColorStop(0, '#fff'); g.addColorStop(.12, 'rgba(255,255,255,.75)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false })); s.position.set(0, 1.55, -.2); s.scale.setScalar(.5); world.add(s); return s;
-})();
-const dust = (() => {
-  const n = 700, a = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) { const z = 1 + Math.random() * 15; a.set([(Math.random() * 2 - 1) * z * .245, 1.5 + (Math.random() * 2 - 1) * z * .18, -z], i * 3); if (a[i * 3 + 1] < .05) a[i * 3 + 1] = .3 + Math.random(); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3));
-  const p = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: .009, transparent: true, opacity: .4, depthWrite: false })); p.frustumCulled = false; world.add(p); return p;
-})();
+const machine = makeCinematographe(new THREE.MeshBasicMaterial({ vertexColors: true }));  world.add(machine);
 function label(text, w, h, size) {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 1024 * h / w; const x = c.getContext('2d');
   x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `${size}px "Nanum Myeongjo",AppleMyungjo,Batang,serif`; x.fillText(text, 512, c.height / 2);
@@ -125,7 +114,7 @@ const screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), new THREE.Sha
 screenMesh.position.y = H; room.add(screenMesh);
 const vrText = label('트리거를 당기면 안으로 들어갑니다', 1.3, .16, 50); vrText.position.set(0, H - SH / 2 - .16, .02); vrText.visible = false; room.add(vrText);
 
-const rig = new THREE.Group(), camera = new THREE.PerspectiveCamera(40, 1, .05, 100); camera.rotation.order = 'YXZ'; rig.add(camera); scene.add(rig);
+const rig = new THREE.Group(), camera = new THREE.PerspectiveCamera(40, 1, .08, 130); camera.rotation.order = 'YXZ'; rig.add(camera); scene.add(rig);
 function layout() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', () => { if (!renderer.xr.isPresenting) layout(); }); layout();
 
@@ -174,7 +163,7 @@ cv.addEventListener('pointermove', e => {
 const up = e => { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; $('stick').hidden = true; } if (e.pointerId === drag.id) drag.id = null; };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 function walkable(x, z) {
-  if (z > 2 || z < -HALL + .6 || Math.abs(x) > 6) return false;
+  if (z > 6.4 || z < -HALL + .6 || Math.abs(x) > 24) return false;
   return z > -WALL + .3 || (x > GATE[0] + .3 && x < GATE[1] - .3);
 }
 function move(dx, dz) {
@@ -234,20 +223,19 @@ function startSound() {
 $('snd').onclick = () => { muted = !muted; if (master) master.gain.value = muted ? 0 : .5; $('snd').textContent = muted ? '소리 켜기' : '소리 끄기'; $('snd').setAttribute('aria-pressed', muted); };
 
 /* ---------- 화면 ---------- */
-const gx = $('grain').getContext('2d'), gd = gx.createImageData(320, 200);
-function grain() {
-  for (let i = 0; i < gd.data.length; i += 4) { const v = Math.random() * 255; gd.data[i] = gd.data[i + 1] = gd.data[i + 2] = v; gd.data[i + 3] = 255; }
-  gx.putImageData(gd, 0, 0);
-}
 const ease = k => k * k * (3 - 2 * k), rad = Math.PI / 360;
-let last = 0, tick = 0;
+let last = 0, tick = 0, slow = 0, seen = 0;
 renderer.setAnimationLoop(now => {
-  const dt = Math.min(.05, (now - last) / 1000 || 0), xr = renderer.xr.isPresenting; last = now;
+  const dt = Math.min(.05, (now - last) / 1000 || 0), xr = renderer.xr.isPresenting;
+  if (!xr && last && now - last < 200) { // 느린 기기에서는 해상도를 낮춰 부드러움을 지킨다
+    seen++; if (now - last > 24) slow++;
+    if (seen >= 90) { if (slow > 40 && dpr > .8) { dpr = Math.max(.75, dpr * .8); renderer.setPixelRatio(dpr); layout(); } seen = slow = 0; }
+  }
+  last = now;
   if (now - tick > 62) {
-    tick = now; if (!xr) grain();
+    tick = now;
     const t = video.currentTime, d = video.duration || 37; // 끝과 처음을 어둠으로 잇는다
-    U.flick.value = (.97 + Math.random() * .05) * smooth(t, 0, .5) * (1 - smooth(t, d - .6, d - .05));
-    glow.material.opacity = .75 + Math.random() * .2;
+    U.flick.value = (.985 + Math.random() * .02) * smooth(t, 0, .5) * (1 - smooth(t, d - .6, d - .05));
     if (ac) { const w = mode !== 'room'; projector.setTargetAtTime(w ? .06 + .3 / (1 + Math.hypot(head.x, head.z)) : .35, ac.currentTime, .3); steps.setTargetAtTime(w ? .75 : 0, ac.currentTime, .5); }
   }
   if (mode === 'world') {
@@ -271,8 +259,7 @@ renderer.setAnimationLoop(now => {
     }
   }
   if (!xr) camera.updateProjectionMatrix();
-  glow.visible = machine.visible = mode === 'world' && Math.hypot(head.x, head.z) > .8;
-  dust.position.y = Math.sin(now / 2600) * .06; dust.position.x = Math.sin(now / 3700) * .06;
+  machine.visible = mode === 'world' && Math.hypot(head.x, head.z) > .8;
   renderer.render(scene, camera);
 });
-window.demo = { U, player, head, video, renderer, get mode() { return mode; } };
+window.demo = { U, people, player, head, video, renderer, get mode() { return mode; } };

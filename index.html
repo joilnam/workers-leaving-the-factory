@@ -10,8 +10,7 @@
 html,body{margin:0;height:100%;background:#050505;color:#eee;overflow:hidden;font-family:"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;word-break:keep-all}
 canvas#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline:0}
 canvas#c:active{cursor:grabbing}
-#grain{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:.13;mix-blend-mode:overlay;image-rendering:pixelated}
-#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.5))}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.28))}
 #fade{position:fixed;inset:0;background:#000;pointer-events:none;opacity:0;transition:opacity .35s}
 .ui{position:fixed;left:0;right:0;bottom:calc(24px + env(safe-area-inset-bottom));padding:0 20px;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;pointer-events:none}
 h1{font-family:"Nanum Myeongjo",AppleMyungjo,Batang,serif;font-weight:400;font-size:clamp(20px,3vw,30px);margin:0}
@@ -31,7 +30,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 </head>
 <body>
 <canvas id="c" tabindex="0" aria-label="1895년 필름을 입체로 세운 공장 앞 거리"></canvas>
-<canvas id="grain" width="320" height="200"></canvas><div id="vig"></div><div id="fade"></div>
+<div id="vig"></div><div id="fade"></div>
 <div id="stick" hidden><i></i></div>
 <div id="top"><button id="snd" aria-pressed="false" hidden>소리 끄기</button><button id="back" hidden>스크린으로</button></div>
 <div class="ui" id="intro">
@@ -40,6 +39,6 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
   <div class="row"><button class="main" id="enter" disabled>필름을 불러오는 중</button><button id="vr" hidden>VR로 보기</button></div>
 </div>
 <div class="ui" id="play" hidden><p id="hint"></p></div>
-<script type="module" src="./main.js"></script>
+<script type="module" src="./main.js?v=3"></script>
 </body>
 </html>
