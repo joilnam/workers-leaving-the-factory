@@ -29,21 +29,26 @@ export function makeStories({ $, fade }) {
     x.fillStyle = '#aaa'; x.font = `26px ${font}`; x.fillText('자료: ' + s.src[0], 56, 606);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.Mesh(new THREE.PlaneGeometry(1.28, .8), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, fog: false }));
   }
+  // 한국어 음성이 있는 기기에서는 소리 내어 읽는다
+  let loud = true; const tts = window.speechSynthesis;
+  function hush() { try { tts?.cancel(); } catch {} }
+  function say(s) { hush(); if (!tts || !loud || document.hidden) return; const v = tts.getVoices(), ko = v.find(o => /^ko/i.test(o.lang)); if (v.length && !ko) return; const u = new SpeechSynthesisUtterance(s.t + '. ' + s.s); u.lang = 'ko-KR'; if (ko) u.voice = ko; u.rate = .95; tts.speak(u); }
+  tts?.getVoices(); document.addEventListener('visibilitychange', () => { if (document.hidden) hush(); }); addEventListener('pagehide', hush);
   function drop() { if (board) { group.remove(board); board.material.map.dispose(); board.material.dispose(); board.geometry.dispose(); board = null; } }
-  function close() { on = -1; $('story').hidden = true; drop(); }
+  function close(keep) { on = -1; $('story').hidden = true; drop(); if (!keep) hush(); } // 걸어서 멀어지면 창만 닫고 읽던 이야기는 끝까지 읽는다
   function open(i, head, yaw, xr) {
     on = i; since = performance.now(); seen.add(i); const s = STORIES[i]; drop();
-    $('st-n').textContent = `이야기 ${seen.size} / ${STORIES.length}`; $('st-t').textContent = s.t; $('st-s').textContent = s.s; $('st-a').textContent = '자료: ' + s.src[0]; $('st-a').href = s.src[1]; $('story').hidden = false; $('story').scrollTop = 0;
+    $('st-n').textContent = `이야기 ${seen.size} / ${STORIES.length}`; $('st-t').textContent = s.t; $('st-s').textContent = s.s; $('st-a').textContent = '자료: ' + s.src[0]; $('st-a').href = s.src[1]; $('story').hidden = false; $('story').scrollTop = 0; say(s);
     if (xr) { board = panel3d(s); board.renderOrder = 9; const a = yaw + .3; board.position.set(head.x - Math.sin(a) * 1.7, head.y - .05, head.z - Math.cos(a) * 1.7); board.lookAt(head.x, head.y, head.z); group.add(board); }
   }
   let shut = -1; $('st-x').onclick = () => { shut = on; close(); };
-  return { group, seen, close, get on() { return on; }, toggle() { enabled = !enabled; group.visible = enabled; if (!enabled) close(); return enabled; },
+  return { group, seen, close, voice(v) { loud = v; if (!v) hush(); else if (on >= 0) say(STORIES[on]); }, get on() { return on; }, toggle() { enabled = !enabled; group.visible = enabled; if (!enabled) close(); return enabled; },
     update(now, head, yaw, xr) {
       const p = .55 + .3 * Math.sin(now / 420); rings.forEach((g, i) => { g.userData.m.opacity = (seen.has(i) ? .28 : p) * fade.value; });
       if (!enabled) return;
       let best = -1, bd = 1.35; STORIES.forEach((s, i) => { const d = Math.hypot(s.x - head.x, s.z - head.z); if (d < bd) { bd = d; best = i; } });
       if (best !== shut && best >= 0) shut = -1;
       if (best >= 0 && best !== on && best !== shut) open(best, head, yaw, xr);
-      else if (on >= 0 && best < 0 && now - since > 4000 && Math.hypot(STORIES[on].x - head.x, STORIES[on].z - head.z) > 2.6) close();
+      else if (on >= 0 && best < 0 && now - since > 4000 && Math.hypot(STORIES[on].x - head.x, STORIES[on].z - head.z) > 2.6) close(true);
     } };
 }

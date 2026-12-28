@@ -8,7 +8,7 @@ export async function makeWalkers({ url, U }) {
   const clock = { value: 0 }, inst = Array.from({ length: d.pages }, () => []), per = W * HH;
   const push = (w, a, b, c, m) => inst[w[0] / per | 0].push({ a, b, c, m: [w[0] % per, w[1], ...m] });
   for (const w of d.w) for (let lap = 0; lap * d.T < FAR / Math.abs(w[5]) + 2; lap++) // 나이 = 시각 - 나간 때 + 바퀴
-    push(w, [w[3], w[4], w[5], w[6]], [w[2], lap, w[8], d.T], null, [1, 1]);
+    push(w, [w[3], w[4], w[5], w[6]], [w[2], lap, w[8], d.T], null, [1, w[9] || 1]);
   // 맞은편 보도와 길 건너의 행인
   const good = d.w.filter(w => w[7] < 500).sort((a, b) => a[7] - b[7]).slice(0, 44);
   for (let i = 0; i < 40 && good.length; i++) {
@@ -20,10 +20,10 @@ export async function makeWalkers({ url, U }) {
       float age=mod(t-iB.x,iB.w)+iB.y*iB.w; vec3 p; float vis=1.;
       if(iB.z>-.5){ p=vec3(iA.x+iA.z*age,0.,-mix(iA.y,iA.w,1.-exp(-age))); }
       else { age=t+iB.x; p=vec3(mod(iA.x+iA.z*age,110.)-55.,0.,-iA.y); }
-      vis=1.-smoothstep(48.,56.,abs(p.x)); if(iB.z>-.5)vis*=smoothstep(0.,.12,age);
+      vis=1.-smoothstep(48.,56.,abs(p.x));
       if(vis<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
       vec2 q=vec2(position.x*${CW.toFixed(4)},position.y*${CH.toFixed(4)}-${FOOT.toFixed(4)});
-      float n=iM.w; vec2 e=(EYE.xz-p.xz)*n; float yaw=clamp(atan(e.x,abs(e.y)),-1.0,1.0); if(e.y<0.)yaw=-yaw*.6; yaw*=smoothstep(.8,3.,length(e));
+      float n=sign(iM.w); q*=abs(iM.w); vec2 e=(EYE.xz-p.xz)*n; float yaw=clamp(atan(e.x,abs(e.y)),-1.0,1.0); if(e.y<0.)yaw=-yaw*.6; yaw*=smoothstep(.8,3.,length(e));
       SHADOW
       vec3 r=vec3(cos(yaw)*n,0.,-sin(yaw)*n); vP=p+r*q.x+vec3(0.,q.y+(p.z<-7.7||p.z>2.8?.11:-.05),0.);
       vA=vec2(vis,e.y<0.?1.:0.); vU=vec2(position.x*iM.z+.5,position.y);
